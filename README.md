@@ -22,8 +22,11 @@ Ilmoittautuminen (Kyllä / Ehkä / Ei) on korttikohtainen ja tehdään etusivull
 
 Kortin tila päätellään: kalenteroimatta (ei kerralla), kalenteroitu (tulevalla kerralla), pidetty (kerran päivä on ohi).
 
+## Pakolliset suoritteet
+Pääkäyttäjä ylläpitää pätevyysryhmiä (esim. savusukeltajat) ja vuoden suoritteita Ylläpidossa. Suorite koskee kaikkia tai yhtä pätevyysryhmää, ja vuoden suoritukset ovat pohjana seuraavan vuoden pätevyyksille. Kortille merkitään, mitä suoritteita siinä voi suorittaa. Harjoituksen jälkeen ryhmäkäyttäjät raahaavat suorittaneet suoritteen laatikkoon (tai käyttävät Merkitse-painiketta). Suoritteet-välilehdellä ryhmäkäyttäjät näkevät kaikkien tilanteen taulukkona, muut omansa.
+
 ## Tietokannan muutokset (Supabase → SQL Editor, järjestyksessä)
-`supabase/01_schema.sql`, `02_functions.sql`, `03_seed.sql`, `04_search_path.sql`, `05_vuoron_vaihto_ja_kortin_aika.sql`, `06_ilmoittautuminen.sql`. Ensimmäinen pääkäyttäjä luodaan erikseen (ohje `03_seed.sql`:n lopussa).
+`supabase/01_schema.sql`, `02_functions.sql`, `03_seed.sql`, `04_search_path.sql`, `05_vuoron_vaihto_ja_kortin_aika.sql`, `06_ilmoittautuminen.sql`, `07_suoritteet.sql`. Ensimmäinen pääkäyttäjä luodaan erikseen (ohje `03_seed.sql`:n lopussa).
 
 ## Tietosuoja
 Tallennetaan nimi tai nimimerkki, käyttäjätunnus, salasanan tiiviste (bcrypt), koulutusryhmä, oikeustaso ja viimeisin käyttöpäivä. Taulut ovat lukossa (RLS ilman sääntöjä), ja kaikki toiminnot kulkevat kirjautumisen ja oikeustason tarkistavien funktioiden kautta. `config.js`:n avain on julkinen *publishable*-avain.
