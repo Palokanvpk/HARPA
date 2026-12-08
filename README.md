@@ -10,13 +10,13 @@ Harjoitusten aikataulutus Excelin tilalle. Etusivulla seuraava harjoitus ja tule
 | Taso | Oikeudet |
 |---|---|
 | Katselija | Näkee kaikki harjoitukset, korit ja historian |
-| Ryhmäkäyttäjä | Liittää ja siirtää kortteja kerroille (vastuuryhmän oma kori tai avoin kori), vaihtaa vuoron toisen kerran kanssa, muuttaa aikaa ja päivää, peruu ja lisää kertoja, luo kortteja avoimeen koriin |
+| Ryhmäkäyttäjä | Liittää ja siirtää kortteja kerroille (vastuuryhmän oma kori tai avoin kori), vaihtaa vuoron toisen kerran kanssa, muuttaa päivää, peruu ja lisää kertoja, luo kortteja avoimeen koriin |
 | Pääkäyttäjä | Kaikki edellinen sekä käyttäjät, kortit ryhmäkoreihin, kaudet, tauot, vuorokierto ja oletusaika |
 
 ## Kalenteri
 Kausi luodaan Ylläpidossa. Harjoitukset tulevat maanantaille oletusajalla (19–21). Arkipyhät (2. pääsiäispäivä, uudenvuodenpäivä, loppiainen, vappu, itsenäisyyspäivä, jouluaatto, joulupäivä, tapaninpäivä) jäävät pois automaattisesti. Sovellus ehdottaa kesätauon (juhannusta edeltävä maanantai – 31.7.) ja joulutauon (24.12.–1.1.), ja niitä voi muokata ennen luontia. Vastuuvuorot jaetaan kiertojärjestyksessä vain pidettäville kerroille. Vuorot pysyvät paikallaan: jos ryhmä ei voi pitää harjoitusta, se vaihtaa vuoron toisen kerran kanssa (vastuutahot ja kortit vaihtavat paikkaa). Peruttu kerta ei siirrä muita vuoroja.
 
-Harjoituksen aloitusaika ja kesto kuuluvat korttiin, joten ne kulkevat kortin mukana. Kerta ilman korttia käyttää oletusaikaa.
+Harjoituksen aloitusaika, kesto ja paikka kuuluvat harjoituskorttiin, joten ne muutetaan kortilta ja ne kulkevat kortin mukana. Kerta ilman korttia käyttää oletusaikaa.
 
 Ilmoittautuminen (Kyllä / Ehkä / Ei) on korttikohtainen ja tehdään etusivulla seuraavan harjoituksen kohdalla tai kerran tiedoissa.
 
@@ -28,7 +28,7 @@ Pääkäyttäjä ylläpitää pätevyysryhmiä (esim. savusukeltajat) ja vuoden 
 Suoritteet koskevat lähtökohtaisesti kaikkia. Käyttäjän tiedoissa ruksataan ne suoritteet, jotka eivät ole hänelle pakollisia (vapautus). Suoritteelle voi asettaa ehdon: esim. Hätäpoistuminen on pakollinen vain, kun Kuuma savu on pakollinen mutta PVAT 1 ja PVAT 2 eivät ole. Kopioitaessa seuraavalle vuodelle ehdot ja vapautukset siirtyvät mukana.
 
 ## Tietokannan muutokset (Supabase → SQL Editor, järjestyksessä)
-`supabase/01_schema.sql`, `02_functions.sql`, `03_seed.sql`, `04_search_path.sql`, `05_vuoron_vaihto_ja_kortin_aika.sql`, `06_ilmoittautuminen.sql`, `07_suoritteet.sql`, `08_vapautukset.sql`. Ensimmäinen pääkäyttäjä luodaan erikseen (ohje `03_seed.sql`:n lopussa).
+`supabase/01_schema.sql`, `02_functions.sql`, `03_seed.sql`, `04_search_path.sql`, `05_vuoron_vaihto_ja_kortin_aika.sql`, `06_ilmoittautuminen.sql`, `07_suoritteet.sql`, `08_vapautukset.sql`, `09_kortin_paikka.sql`. Ensimmäinen pääkäyttäjä luodaan erikseen (ohje `03_seed.sql`:n lopussa).
 
 ## Tietosuoja
 Tallennetaan nimi tai nimimerkki, käyttäjätunnus, salasanan tiiviste (bcrypt), koulutusryhmä, oikeustaso ja viimeisin käyttöpäivä. Taulut ovat lukossa (RLS ilman sääntöjä), ja kaikki toiminnot kulkevat kirjautumisen ja oikeustason tarkistavien funktioiden kautta. `config.js`:n avain on julkinen *publishable*-avain.
