@@ -218,6 +218,25 @@ function cardState(c){ const p=practiceOf(c.id); return !p ? "kalenteroimatta" :
 const stateLabel = s => (STATES.find(x=>x[0]===s)||[s,s])[1];
 const linksOf = c => (c.links||"").split(/\n+/).map(s=>s.trim()).filter(Boolean);
 function linkHtml(c){ return linksOf(c).map(l=>{ const u=safeUrl(l); return u?`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(u.replace(/^https?:\/\/(www\.)?/,"").slice(0,40))} ↗</a>`:`<span class="muted">${esc(l)}</span>`; }).join(" "); }
+/* Suomalaiset päivämäärä- ja aikakentät (pp.kk.vvvv, 24 h) selaimen kielestä riippumatta */
+const fiDate = iso => { if(!iso) return ""; const [y,m,d]=iso.split("-"); return `${d}.${m}.${y}`; };
+const fiTime = t => t ? t.replace(":",".") : "";
+function parseDate(v){ const m=String(v||"").trim().match(/^(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{2}|\d{4})$/); if(!m) return null;
+  let [_,d,mo,y]=m; if(y.length===2) y="20"+y; const dt=new Date(+y,+mo-1,+d); if(dt.getMonth()!==+mo-1||dt.getDate()!==+d) return null; return iso(dt); }
+function parseTime(v){ const m=String(v||"").trim().match(/^(\d{1,2})(?:[.:](\d{2}))?$/); if(!m) return null; const h=+m[1], mi=+(m[2]||0);
+  if(h>23||mi>59) return null; return `${String(h).padStart(2,"0")}:${String(mi).padStart(2,"0")}`; }
+const dIn = (name, isoV, attrs="") => `<input name="${name}" data-kind="date" inputmode="decimal" placeholder="pp.kk.vvvv" autocomplete="off" value="${esc(fiDate(isoV))}" ${attrs}>`;
+const tIn = (name, t, attrs="") => `<input name="${name}" data-kind="time" inputmode="decimal" placeholder="hh.mm" autocomplete="off" value="${esc(fiTime(t))}" ${attrs}>`;
+const dV = el => parseDate(el.value);
+const tV = el => el.value.trim() ? parseTime(el.value) : "";
+function checkFiFields(f){
+  for(const el of f.querySelectorAll("[data-kind]")){
+    if(!el.value.trim()){ if(el.required){ toast("Täytä kaikki pakolliset kentät"); el.focus(); return false; } continue; }
+    const ok = el.dataset.kind==="date" ? parseDate(el.value) : parseTime(el.value);
+    if(!ok){ toast(el.dataset.kind==="date" ? "Päivämäärä muodossa pp.kk.vvvv, esim. 14.12.2026" : "Kellonaika muodossa hh.mm, esim. 19.00"); el.focus(); return false; }
+  }
+  return true;
+}
 const nextPractice = () => S.practices.find(p=>!p.cancelled && p.date>=S.today);
 function confirmTwice(msg){ return confirm(msg); }
 
@@ -331,7 +350,8 @@ function renderHome(){
   h += heroHtml(next);
   h += `<div class="bar" style="margin-top:14px"><div class="seg"><button class="${S.f.mode==="lista"?"on":""}" data-act="mode" data-v="lista">Lista</button><button class="${S.f.mode==="kalenteri"?"on":""}" data-act="mode" data-v="kalenteri">Kalenteri</button></div>
     ${S.me.group_id?`<button class="chip ${S.f.mine?"on":""}" data-act="mine">Oman ryhmän vuorot</button>`:""}
-    ${S.f.mode==="lista"?`<button class="chip ${S.f.past?"on":""}" data-act="past">Näytä menneet</button>`:""}</div>`;
+    ${S.f.mode==="lista"?`<button class="chip ${S.f.past?"on":""}" data-act="past">Näytä menneet</button>`:""}
+    ${can("ryhma")?`<span style="flex:1"></span><button class="btn" data-act="addP">+ Lisää harjoituskerta</button>`:""}</div>`;
   const ps = filteredPractices();
   if(S.f.mode==="kalenteri") return `<div class="narrow">${h}${renderCal(ps, next)}</div>`;
   const list = ps.filter(p=>S.f.past || p.date>=S.today);
@@ -511,8 +531,8 @@ function renderAdmin(){
       <td style="text-align:right"><button class="btn small" data-act="editGroup" data-id="${g.id}">Muokkaa</button></td></tr>`).join("")}</tbody></table>`;
 
   h += `<div class="group">Oletusaika</div><form class="card f" id="settingsForm"><div class="two">
-      <label>Alkaa<input type="time" name="s" value="${esc(S.settings.default_start)}" required></label>
-      <label>Päättyy<input type="time" name="e" value="${esc(S.settings.default_end)}" required></label></div>
+      <label>Alkaa${tIn("s",S.settings.default_start,"required")}</label>
+      <label>Päättyy${tIn("e",S.settings.default_end,"required")}</label></div>
       <div class="muted">Käytetään uusien kausien kerroissa. Tästä poikkeava aloitusaika korostetaan.</div>
       <div class="actions"><button class="btn primary">Tallenna</button></div></form>`;
   return `<div class="narrow">${h}</div>`;
@@ -540,12 +560,12 @@ function openPractice(id){
   if(c) h += signupBox(p);
   h += practiceReqBox(p);
   if(edit){
-    if(!p.cancelled) h += `<h3>Vuoron vaihto</h3><div class="card"><div class="muted">Jos ${esc(gName(p.group_id))} ei voi pitää harjoitusta tänä päivänä, vaihda vuoro toisen kerran kanssa. Vastuutahot ja kortit vaihtavat paikkaa.</div>
+    if(!p.cancelled) h += `<h3>Vuoron vaihto</h3><div class="card"><div class="muted">Jos ${esc((G(p.group_id)||{name:"vastuutaho"}).name)} ei voi pitää harjoitusta tänä päivänä, vaihda vuoro toisen kerran kanssa. Vastuutahot ja kortit vaihtavat paikkaa.</div>
       <div class="actions"><button class="btn primary" data-act="swapPick" data-id="${p.id}">Vaihda vuoro toisen kerran kanssa</button></div></div>`;
     h += `<h3>Muuta kertaa</h3><form class="f" id="practiceForm" data-id="${p.id}">
-      <div class="two"><label>Päivä<input type="date" name="date" value="${esc(p.date)}" required></label>
+      <div class="two"><label>Päivä${dIn("date",p.date,"required")}</label>
       ${can("paa")?`<label>Vastuutaho (pääkäyttäjä)<select name="group">${groupOptions(p.group_id,true)}</select></label>`:`<input type="hidden" name="group" value="${p.group_id??""}">`}</div>
-      <div class="two"><label>Alkaa<input type="time" name="s" value="${esc(p.start)}" required></label><label>Päättyy<input type="time" name="e" value="${esc(p.end)}" required></label></div>
+      <div class="two"><label>Alkaa${tIn("s",p.start,"required")}</label><label>Päättyy${tIn("e",p.end,"required")}</label></div>
       ${c?`<div class="muted">Aika ja kesto kuuluvat korttiin, joten ne kulkevat kortin mukana, jos kortti siirretään toiselle kerralle.</div>`:""}
       <label>Lisätieto (esim. paikka tai poikkeus)<textarea name="note" rows="2">${esc(p.note)}</textarea></label>
       <div class="actions"><button type="button" class="btn ghost" data-act="close">Sulje</button><button class="btn primary">Tallenna muutokset</button></div></form>
@@ -622,7 +642,7 @@ function openCard(id){
     <label>Kuvaus<textarea name="description" rows="4">${esc(c?c.description:"")}</textarea></label>
     <label>Tavoitteet<textarea name="goals" rows="2">${esc(c?c.goals:"")}</textarea></label>
     <label>Tarvittava kalusto<textarea name="equipment" rows="2">${esc(c?c.equipment:"")}</textarea></label>
-    <div class="two"><label>Aloitusaika (tyhjä = ${esc(S.settings.default_start)})<input name="start" type="time" value="${esc(c&&c.start_time?c.start_time:"")}"></label>
+    <div class="two"><label>Aloitusaika (tyhjä = ${esc(S.settings.default_start)})${tIn("start",c&&c.start_time?c.start_time:"")}</label>
       <label>Kesto (min)<input name="duration" type="number" min="0" max="600" value="${esc(c&&c.duration_min!=null?c.duration_min:"")}"></label></div>
     ${basketSel}
     ${S.R && RQ().requirements.some(r=>r.year>=curYear())?`<label>Tällä kortilla voi suorittaa</label><div>${RQ().requirements.filter(r=>r.year>=curYear()).map(r=>
@@ -635,10 +655,10 @@ function openCard(id){
 }
 function openAddPractice(){
   const def = S.today;
-  openSheet(`<h2>Lisää harjoitus</h2><div class="muted" style="margin-bottom:8px">Lisäkerta ei vaikuta vuorokiertoon. Sen voi lisätä mille päivälle tahansa, myös useamman samalle viikolle.</div>
-    <form class="f" id="addPForm"><div class="two"><label>Päivä<input type="date" name="date" value="${def}" min="${can("paa")?"":S.today}" required></label>
+  openSheet(`<h2>Lisää harjoitus</h2><div class="muted" style="margin-bottom:8px">Lisäkerta tulee viikkoharjoitusten lomaan vapaalle päivälle, eikä se vaikuta vuorokiertoon. Samalle viikolle voi lisätä useammankin.</div>
+    <form class="f" id="addPForm"><div class="two"><label>Päivä${dIn("date",def,"required")}</label>
     <label>Vastuutaho<select name="group">${groupOptions(S.me.group_id,true)}</select></label></div>
-    <div class="two"><label>Alkaa<input type="time" name="s" value="${esc(S.settings.default_start)}" required></label><label>Päättyy<input type="time" name="e" value="${esc(S.settings.default_end)}" required></label></div>
+    <div class="two"><label>Alkaa${tIn("s",S.settings.default_start,"required")}</label><label>Päättyy${tIn("e",S.settings.default_end,"required")}</label></div>
     <label>Lisätieto<textarea name="note" rows="2"></textarea></label>
     <div class="actions"><button type="button" class="btn ghost" data-act="close">Peruuta</button><button class="btn primary">Lisää</button></div></form>`);
 }
@@ -711,7 +731,7 @@ function openSeason(){
   S.preview = null;
   openSheet(`<h2>Luo kausi</h2><form class="f" id="seasonForm">
     <label>Nimi<input name="name" required value="Kausi ${y}"></label>
-    <div class="two"><label>Alkaa<input type="date" name="start" value="${y}-01-01" required></label><label>Päättyy<input type="date" name="end" value="${y}-12-31" required></label></div>
+    <div class="two"><label>Alkaa${dIn("start",`${y}-01-01`,"required")}</label><label>Päättyy${dIn("end",`${y}-12-31`,"required")}</label></div>
     <div class="actions" style="justify-content:flex-start"><button type="button" class="btn" data-act="preview">Laske maanantait ja tauot</button></div>
     <div id="previewBox"></div>
     ${rotationPicker(null, (trainingGroups()[0]||{}).id)}
@@ -720,11 +740,11 @@ function openSeason(){
   doPreview(true);
 }
 function readBreaks(){ return [...document.querySelectorAll("#breaks .three")].map(r=>({ name:r.querySelector("[name=bn]").value.trim()||"Tauko",
-  start:r.querySelector("[name=bs]").value, end:r.querySelector("[name=be]").value })).filter(b=>b.start&&b.end); }
+  start:parseDate(r.querySelector("[name=bs]").value), end:parseDate(r.querySelector("[name=be]").value) })).filter(b=>b.start&&b.end); }
 async function doPreview(defaults){
-  const f=$("#seasonForm"); if(!f) return;
+  const f=$("#seasonForm"); if(!f) return; if(!checkFiFields(f)) return;
   try{
-    const r = await rpc("app_season_preview",{p_start:f.start.value,p_end:f.end.value,p_breaks:defaults?null:readBreaks()});
+    const r = await rpc("app_season_preview",{p_start:dV(f.start),p_end:dV(f.end),p_breaks:defaults?null:readBreaks()});
     S.preview=r;
     const ok = r.dates.filter(d=>!d.skip);
     $("#previewBox").innerHTML = `<label>Tauot (sovellus ehdotti, voit muokata)</label><div id="breaks">${r.breaks.map(b=>breakRow(b)).join("")}</div>
@@ -733,11 +753,11 @@ async function doPreview(defaults){
       <div class="dates">${r.dates.map(d=>`<span class="${d.skip?"skip":""}" title="${esc(d.skip||"")}">${esc(fmtD(d.date))}</span>`).join("")}</div>`;
   }catch(e){ $("#previewBox").innerHTML=`<p class="err">${esc(e.message)}</p>`; }
 }
-const breakRow = b => `<div class="three" style="margin:4px 0"><input name="bn" value="${esc(b.name)}"><input type="date" name="bs" value="${esc(b.start)}"><input type="date" name="be" value="${esc(b.end)}"><button type="button" class="btn small ghost" data-act="rmBreak">✕</button></div>`;
+const breakRow = b => `<div class="three" style="margin:4px 0"><input name="bn" value="${esc(b.name)}">${dIn("bs",b.start)}${dIn("be",b.end)}<button type="button" class="btn small ghost" data-act="rmBreak">✕</button></div>`;
 function openRebuild(id){
   const s=S.seasons.find(x=>x.id===id);
   openSheet(`<h2>Jaa kierto uudelleen: ${esc(s.name)}</h2><p class="muted">Tulevat kiertokerrat valitusta päivästä alkaen saavat vastuutahot uudelleen. Käsin vaihdetut kerrat, lisäkerrat ja perutut kerrat pysyvät ennallaan. Kortit pysyvät kerroillaan.</p>
-    <form class="f" id="rebuildForm" data-id="${s.id}"><label>Alkaen<input type="date" name="from" value="${S.today>s.start_date?S.today:s.start_date}" required></label>
+    <form class="f" id="rebuildForm" data-id="${s.id}"><label>Alkaen${dIn("from",S.today>s.start_date?S.today:s.start_date,"required")}</label>
     ${rotationPicker(s.rotation, s.rotation[0])}
     <div class="actions"><button type="button" class="btn ghost" data-act="close">Peruuta</button><button class="btn primary">Jaa uudelleen</button></div></form>`);
 }
@@ -775,6 +795,7 @@ document.addEventListener("click", async e=>{
   else if(a==="signup"){ const cid=el.dataset.c, v=el.dataset.v; const cur=(S.signups.find(x=>x.card_id===cid&&x.member_id===S.me.id)||{}).status;
     const nv = cur===v ? null : v; const sheetOpen=$("#sheetBg").classList.contains("open"); const pid=(practiceOf(cid)||{}).id;
     try{ await act("app_set_signup",{p_card:cid,p_status:nv}, nv?"Ilmoittautuminen tallennettu":"Vastaus poistettu"); if(sheetOpen&&pid) openPractice(pid); }catch(_){} }
+  else if(a==="addP"){ openAddPractice(); }
   else if(a==="ryear"){ S.f.ryear=+el.dataset.v; render(); }
   else if(a==="rqual"){ S.f.rqual=el.dataset.v; render(); }
   else if(a==="toggleComp"){ const r=reqById(+el.dataset.r), mid=el.dataset.m, c=compOf(r.id,mid); const nm=((RQ().people||[]).find(x=>x.id===mid)||{}).name;
@@ -825,7 +846,7 @@ document.addEventListener("input", e=>{
 });
 document.addEventListener("change", e=>{ if(e.target.id==="hgroup"){ S.f.hgroup=e.target.value; render(); } });
 document.addEventListener("submit", async e=>{
-  e.preventDefault(); const f=e.target;
+  e.preventDefault(); const f=e.target; if(!checkFiFields(f)) return;
   if(f.id==="loginForm"){
     try{ const r=await rpc("app_login",{p_username:f.u.value.trim(),p_password:f.pw.value});
       if(!r.ok){ $("#loginMsg").textContent=r.error; return; }
@@ -838,16 +859,16 @@ document.addEventListener("submit", async e=>{
     catch(err){ $("#pwErr").textContent=err.message||"Vaihto epäonnistui"; }
   }
   else if(f.id==="practiceForm"){
-    try{ await act("app_update_practice",{p_id:f.dataset.id,p_date:f.date.value,p_start:f.s.value,p_end:f.e.value,p_group:f.group.value?+f.group.value:null,p_note:f.note.value},"Tallennettu"); openPractice(f.dataset.id); }catch(_){}
+    try{ await act("app_update_practice",{p_id:f.dataset.id,p_date:dV(f.date),p_start:tV(f.s),p_end:tV(f.e),p_group:f.group.value?+f.group.value:null,p_note:f.note.value},"Tallennettu"); openPractice(f.dataset.id); }catch(_){}
   }
   else if(f.id==="addPForm"){
-    try{ const id=await act("app_add_practice",{p_date:f.date.value,p_start:f.s.value,p_end:f.e.value,p_group:f.group.value?+f.group.value:null,p_note:f.note.value},"Harjoitus lisätty"); openPractice(id); }catch(_){}
+    try{ const id=await act("app_add_practice",{p_date:dV(f.date),p_start:tV(f.s),p_end:tV(f.e),p_group:f.group.value?+f.group.value:null,p_note:f.note.value},"Harjoitus lisätty"); openPractice(id); }catch(_){}
   }
   else if(f.id==="cardForm"){
     const c = f.dataset.id ? C(f.dataset.id) : null;
     const basket = can("paa") ? (f.basket.value?+f.basket.value:null) : (c?c.basket:null);
     try{ const id=await rpc("app_save_card",{p_id:f.dataset.id||null,p_title:f.title.value,p_description:f.description.value,p_goals:f.goals.value,
-        p_equipment:f.equipment.value,p_duration:f.duration.value===""?null:+f.duration.value,p_start:f.start.value||null,p_links:f.links.value,p_basket:basket});
+        p_equipment:f.equipment.value,p_duration:f.duration.value===""?null:+f.duration.value,p_start:tV(f.start)||null,p_links:f.links.value,p_basket:basket});
       if(f.querySelector("[name=req]")) await rpc("app_set_card_reqs",{p_card:id,p_reqs:[...f.querySelectorAll("[name=req]:checked")].map(x=>+x.value)});
       toast("Kortti tallennettu"); closeSheet();
       if(!c){ S.view="korit"; S.f.basket = basket==null?"avoin":basket; S.f.state="kalenteroimatta"; }
@@ -880,20 +901,20 @@ document.addEventListener("submit", async e=>{
   else if(f.id==="groupForm"){
     try{ await act("app_save_group",{p_id:f.dataset.id?+f.dataset.id:null,p_name:f.name.value,p_kind:f.kind.value,p_color:f.color.value,p_sort:+f.sort.value||0},"Tallennettu"); closeSheet(); }catch(_){}
   }
-  else if(f.id==="settingsForm"){ try{ await act("app_save_settings",{p_start:f.s.value,p_end:f.e.value},"Tallennettu"); }catch(_){} }
+  else if(f.id==="settingsForm"){ try{ await act("app_save_settings",{p_start:tV(f.s),p_end:tV(f.e)},"Tallennettu"); }catch(_){} }
   else if(f.id==="seasonForm"){
     const rot=readRotation(); if(!rot.length){ $("#sErr").textContent="Valitse kiertoon vähintään yksi ryhmä"; return; }
     const breaks = $("#breaks") ? readBreaks() : null;
-    try{ const pv = await rpc("app_season_preview",{p_start:f.start.value,p_end:f.end.value,p_breaks:breaks});
+    try{ const pv = await rpc("app_season_preview",{p_start:dV(f.start),p_end:dV(f.end),p_breaks:breaks});
       const n = pv.dates.filter(d=>!d.skip).length;
       if(!confirm(`Luodaanko ${f.name.value}: ${n} harjoitusta?`)) return;
-      await rpc("app_create_season",{p_name:f.name.value,p_start:f.start.value,p_end:f.end.value,p_breaks:pv.breaks,p_rotation:rot,p_first:+f.first.value});
+      await rpc("app_create_season",{p_name:f.name.value,p_start:dV(f.start),p_end:dV(f.end),p_breaks:pv.breaks,p_rotation:rot,p_first:+f.first.value});
       toast("Kausi luotu"); closeSheet(); S.f.month=null; await loadAll();
     }catch(err){ $("#sErr").textContent=err.message||"Luonti epäonnistui"; }
   }
   else if(f.id==="rebuildForm"){
     const rot=readRotation(); if(!rot.length){ toast("Valitse kiertoon vähintään yksi ryhmä"); return; }
-    try{ const n=await act("app_rebuild_rotation",{p_season:+f.dataset.id,p_from:f.from.value,p_rotation:rot,p_first:+f.first.value}); toast(`Vastuutahot jaettu uudelleen ${n} kerralle`); closeSheet(); }catch(_){}
+    try{ const n=await act("app_rebuild_rotation",{p_season:+f.dataset.id,p_from:dV(f.from),p_rotation:rot,p_first:+f.first.value}); toast(`Vastuutahot jaettu uudelleen ${n} kerralle`); closeSheet(); }catch(_){}
   }
 });
 /* Raahaus tietokoneella: kortti kerran päälle */
