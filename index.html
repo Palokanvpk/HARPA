@@ -612,11 +612,8 @@ function openPractice(id){
       ${can("paa")?`<label>Vastuutaho (pääkäyttäjä)<select name="group">${groupOptions(p.group_id,true)}</select></label>`:`<input type="hidden" name="group" value="${p.group_id??""}">`}</div>
       <div class="muted">Aika, kesto ja paikka kuuluvat harjoituskorttiin, joten ne muutetaan harjoituskortilta ja ne kulkevat kortin mukana.</div>
       <label>Lisätieto<textarea name="note" rows="2">${esc(p.note)}</textarea></label>
-      <div class="actions"><button class="btn primary">Tallenna muutokset</button></div></form>
-      <h3>Peruutus</h3>`;
-    if(p.cancelled) right += `<button class="btn" data-act="uncancel" data-id="${p.id}">Kumoa peruutus</button>`;
-    else right += `<div class="card"><div class="muted">Kerta jää kalenteriin merkinnällä Peruttu, jotta kaikki näkevät, ettei harjoitusta ole. Vuorot eivät siirry, ja liitetty harjoituskortti palaa koriin. (Irrota-painike vain palauttaa kortin koriin, jolloin kerta jää kalenteriin ilman harjoituskorttia.)</div>
-      <div class="actions"><button class="btn danger" data-act="cancelP" data-id="${p.id}">Peru harjoituskerta</button></div></div>`;
+      <div class="actions"><button class="btn primary">Tallenna muutokset</button></div></form>`;
+    if(p.cancelled) right += `<div class="actions" style="margin-top:10px"><button class="btn" data-act="uncancel" data-id="${p.id}">Kumoa peruutus</button></div>`;
     if(p.extra || can("paa")) right += `<div class="actions" style="margin-top:10px"><button class="btn ghost" data-act="delP" data-id="${p.id}">Poista harjoituskerta kokonaan</button></div>`;
   }
   openSheet(`<div class="psheet"><div>${left}</div><div class="pcol">${right}</div></div>
@@ -849,8 +846,6 @@ document.addEventListener("click", async e=>{
   else if(a==="attachPick"){ openAttachPick(id); }
   else if(a==="attach"){ const pid=el.dataset.p; try{ await act("app_attach_card",{p_practice:pid,p_card:el.dataset.c},"Harjoituskortti liitetty"); openPractice(pid); }catch(_){} }
   else if(a==="detach"){ try{ await act("app_detach_card",{p_practice:id},"Harjoituskortti palasi koriin"); openPractice(id); }catch(_){} }
-  else if(a==="cancelP"){ if(!confirm("Perutaanko harjoituskerta? Liitetty harjoituskortti palaa koriin.")) return;
-    try{ await act("app_cancel_practice",{p_id:id,p_cancel:true,p_shift:false},"Harjoituskerta peruttu"); openPractice(id); }catch(_){} }
   else if(a==="signup"){ const cid=el.dataset.c, v=el.dataset.v; const cur=(S.signups.find(x=>x.card_id===cid&&x.member_id===S.me.id)||{}).status;
     const nv = cur===v ? null : v; const sheetOpen=$("#sheetBg").classList.contains("open"); const pid=(practiceOf(cid)||{}).id;
     try{ await act("app_set_signup",{p_card:cid,p_status:nv}, nv?"Ilmoittautuminen tallennettu":"Vastaus poistettu"); if(sheetOpen&&pid) openPractice(pid); }catch(_){} }

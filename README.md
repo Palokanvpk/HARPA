@@ -10,11 +10,11 @@ Harjoitusten aikataulutus Excelin tilalle. Etusivulla seuraava harjoitus ja tule
 | Taso | Oikeudet |
 |---|---|
 | Katselija | Näkee kaikki harjoitukset, korit ja historian |
-| Ryhmäkäyttäjä | Liittää ja siirtää kortteja kerroille (vastuuryhmän oma kori tai avoin kori), vaihtaa vuoron toisen kerran kanssa, muuttaa päivää, peruu ja lisää kertoja, luo kortteja avoimeen koriin |
+| Ryhmäkäyttäjä | Liittää ja siirtää kortteja kerroille (vastuuryhmän oma kori tai avoin kori), vaihtaa vuoron toisen kerran kanssa, muuttaa päivää, lisää kertoja, luo kortteja avoimeen koriin |
 | Pääkäyttäjä | Kaikki edellinen sekä käyttäjät, kortit ryhmäkoreihin, kaudet, tauot, vuorokierto ja oletusaika |
 
 ## Kalenteri
-Kausi luodaan Ylläpidossa. Harjoitukset tulevat maanantaille oletusajalla (19–21). Arkipyhät (2. pääsiäispäivä, uudenvuodenpäivä, loppiainen, vappu, itsenäisyyspäivä, jouluaatto, joulupäivä, tapaninpäivä) jäävät pois automaattisesti. Sovellus ehdottaa kesätauon (juhannusta edeltävä maanantai – 31.7.) ja joulutauon (24.12.–1.1.), ja niitä voi muokata ennen luontia. Vastuuvuorot jaetaan kiertojärjestyksessä vain pidettäville kerroille. Vuorot pysyvät paikallaan: jos ryhmä ei voi pitää harjoitusta, se vaihtaa vuoron toisen kerran kanssa (vastuutahot ja kortit vaihtavat paikkaa). Peruttu kerta ei siirrä muita vuoroja.
+Kausi luodaan Ylläpidossa. Harjoitukset tulevat maanantaille oletusajalla (19–21). Arkipyhät (2. pääsiäispäivä, uudenvuodenpäivä, loppiainen, vappu, itsenäisyyspäivä, jouluaatto, joulupäivä, tapaninpäivä) jäävät pois automaattisesti. Sovellus ehdottaa kesätauon (juhannusta edeltävä maanantai – 31.7.) ja joulutauon (24.12.–1.1.), ja niitä voi muokata ennen luontia. Vastuuvuorot jaetaan kiertojärjestyksessä vain pidettäville kerroille. Vuorot pysyvät paikallaan: jos ryhmä ei voi pitää harjoitusta, se vaihtaa vuoron toisen kerran kanssa (vastuutahot ja kortit vaihtavat paikkaa).
 
 Harjoituksen aloitusaika, kesto ja paikka kuuluvat harjoituskorttiin, joten ne muutetaan kortilta ja ne kulkevat kortin mukana. Kerta ilman korttia käyttää oletusaikaa.
 
