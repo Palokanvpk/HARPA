@@ -1,0 +1,25 @@
+# HARPA – VPK:n harjoitusohjelma
+
+Harjoitusten aikataulutus Excelin tilalle. Etusivulla seuraava harjoitus ja tulevat kerrat listana tai kalenterina, harjoituskortisto viidessä korissa (ryhmät 1–4 ja avoin kori), historia ja muutosloki sekä ylläpito.
+
+- **Sivu:** GitHub Pages (`index.html`, `config.js`, `favicon.svg`)
+- **Tietokanta:** Supabase (EU)
+- **Kirjautuminen:** käyttäjätunnus ja salasana, jotka pääkäyttäjä luo Ylläpito-välilehdellä. Alkusalasana vaihdetaan ensimmäisellä kirjautumisella. Sähköposteja ei tallenneta.
+
+## Oikeustasot
+| Taso | Oikeudet |
+|---|---|
+| Katselija | Näkee kaikki harjoitukset, korit ja historian |
+| Ryhmäkäyttäjä | Liittää ja siirtää kortteja kerroille (vastuuryhmän oma kori tai avoin kori), vaihtaa vastuutahon, ajan ja päivän, peruu ja lisää kertoja, luo kortteja avoimeen koriin |
+| Pääkäyttäjä | Kaikki edellinen sekä käyttäjät, kortit ryhmäkoreihin, kaudet, tauot, vuorokierto ja oletusaika |
+
+## Kalenteri
+Kausi luodaan Ylläpidossa. Harjoitukset tulevat maanantaille oletusajalla (19–21). Arkipyhät (2. pääsiäispäivä, uudenvuodenpäivä, loppiainen, vappu, itsenäisyyspäivä, jouluaatto, joulupäivä, tapaninpäivä) jäävät pois automaattisesti. Sovellus ehdottaa kesätauon (juhannusta edeltävä maanantai – 31.7.) ja joulutauon (24.12.–1.1.), ja niitä voi muokata ennen luontia. Vastuuvuorot jaetaan kiertojärjestyksessä vain pidettäville kerroille.
+
+Kortin tila päätellään: kalenteroimatta (ei kerralla), kalenteroitu (tulevalla kerralla), pidetty (kerran päivä on ohi).
+
+## Tietokannan muutokset (Supabase → SQL Editor, järjestyksessä)
+`supabase/01_schema.sql`, `02_functions.sql`, `03_seed.sql`. Ensimmäinen pääkäyttäjä luodaan erikseen (ohje `03_seed.sql`:n lopussa).
+
+## Tietosuoja
+Tallennetaan nimi tai nimimerkki, käyttäjätunnus, salasanan tiiviste (bcrypt), koulutusryhmä, oikeustaso ja viimeisin käyttöpäivä. Taulut ovat lukossa (RLS ilman sääntöjä), ja kaikki toiminnot kulkevat kirjautumisen ja oikeustason tarkistavien funktioiden kautta. `config.js`:n avain on julkinen *publishable*-avain.
