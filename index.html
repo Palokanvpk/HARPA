@@ -815,7 +815,7 @@ document.addEventListener("click", async e=>{
     if(!confirm(`Vaihdetaanko vuorot?\n${fmtD(x.date)}: ${gName(x.group_id)} → ${gName(y.group_id)}\n${fmtD(y.date)}: ${gName(y.group_id)} → ${gName(x.group_id)}\nKortit siirtyvät ryhmien mukana.`)) return;
     try{ await act("app_swap_practices",{p_a:x.id,p_b:y.id},"Vuorot vaihdettu"); openPractice(x.id); }catch(_){} }
   else if(a==="uncancel"){ try{ await act("app_cancel_practice",{p_id:id,p_cancel:false,p_shift:false},"Peruutus kumottu"); openPractice(id); }catch(_){} }
-  else if(a==="delP"){ if(!confirm("Poistetaanko kerta kokonaan? Liitetty kortti palaa koriin.")) return; try{ await act("app_delete_practice",{p_id:id},"Kerta poistettu"); closeSheet(); }catch(_){} }
+  else if(a==="delP"){ if(!confirm("Oletko varma, että haluat poistaa harjoituksen kokonaan? Kyseinen harjoituskerta poistetaan kalenterista ja kortti palautetaan koriin.")) return; try{ await act("app_delete_practice",{p_id:id},"Kerta poistettu"); closeSheet(); }catch(_){} }
   else if(a==="copyC"){ try{ const nid=await act("app_copy_card",{p_id:id},"Kortti kopioitu"); openCard(nid); }catch(_){} }
   else if(a==="delC"){ if(!confirm("Poistetaanko kortti?")) return; try{ await act("app_delete_card",{p_id:id},"Kortti poistettu"); closeSheet(); }catch(_){} }
   else if(a==="password"){ openPassword(false); }
