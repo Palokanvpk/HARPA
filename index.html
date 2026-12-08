@@ -469,11 +469,22 @@ function renderHistoria(){
 }
 
 /* ---------- Pakolliset suoritteet ---------- */
-const RQ = () => S.R || {quals:[],requirements:[],card_requirements:[],member_quals:[],people:null,completions:[]};
+const RQ = () => S.R || {quals:[],requirements:[],card_requirements:[],member_quals:[],exempt:[],people:null,completions:[]};
 const reqById = id => RQ().requirements.find(r=>r.id===id);
 const reqsOfCard = cid => RQ().card_requirements.filter(x=>x.card_id===cid).map(x=>reqById(x.req_id)).filter(Boolean);
 const qualName = id => (RQ().quals.find(q=>q.id===id)||{}).name || "";
-const applies = (r, mid) => r.qual_id==null || RQ().member_quals.some(x=>x.member_id===mid && x.qual_id===r.qual_id);
+const isExempt = (rid, mid) => (RQ().exempt||[]).some(x=>x.member_id===mid && x.req_id===rid);
+const baseApplies = (r, mid) => !isExempt(r.id, mid) && (r.qual_id==null || RQ().member_quals.some(x=>x.member_id===mid && x.qual_id===r.qual_id));
+/* Ehdollinen suorite: pakollinen, jos cond_req koskee henkilöä eikä mikään cond_not-suoritteista koske. */
+function applies(r, mid){
+  if(!baseApplies(r, mid)) return false;
+  if(r.cond_req!=null){ const c=reqById(r.cond_req); if(c && !baseApplies(c, mid)) return false; }
+  return !(r.cond_not||[]).some(x=>{ const c=reqById(x); return c && baseApplies(c, mid); });
+}
+const hasCond = r => r.cond_req!=null || (r.cond_not||[]).length>0;
+function condText(r){ const a=r.cond_req!=null&&reqById(r.cond_req), ns=(r.cond_not||[]).map(reqById).filter(Boolean).map(x=>x.name);
+  const parts=[]; if(a) parts.push(`${a.name} on pakollinen`); if(ns.length) parts.push(`${ns.join(" ja ")} ${ns.length>1?"eivät ole":"ei ole"} pakollisia`);
+  return parts.length?`Pakollinen vain, kun ${parts.join(" mutta ")}.`:""; }
 const compOf = (rid, mid) => RQ().completions.find(x=>x.req_id===rid && x.member_id===mid);
 const reqLabel = r => `${r.name}${r.qual_id?` (${qualName(r.qual_id)})`:""}`;
 const curYear = () => +S.today.slice(0,4);
@@ -562,7 +573,7 @@ function renderAdmin(){
       <div class="bar"><button class="btn primary" data-act="editReq" data-id="">+ Uusi suorite vuodelle ${y}</button>
         ${RQ().requirements.some(r=>r.year===y)?`<button class="btn" data-act="copyReqs" data-v="${y}">Kopioi vuodelle ${y+1}</button>`:""}</div>
       <table class="adm"><tbody>${RQ().requirements.filter(r=>r.year===y).map(r=>`<tr><td><b>${esc(r.name)}</b>${r.description?`<div class="muted">${esc(r.description)}</div>`:""}</td>
-        <td class="muted">${r.qual_id?esc(qualName(r.qual_id)):"Kaikki"}</td><td style="text-align:right"><button class="btn small" data-act="editReq" data-id="${r.id}">Muokkaa</button></td></tr>`).join("")
+        <td class="muted">${r.qual_id?esc(qualName(r.qual_id)):"Kaikki"}${hasCond(r)?`<div>${esc(condText(r))}</div>`:""}${(()=>{ const n=(RQ().exempt||[]).filter(x=>x.req_id===r.id).length; return n?`<div>Vapautettu ${n} hlö</div>`:""; })()}</td><td style="text-align:right"><button class="btn small" data-act="editReq" data-id="${r.id}">Muokkaa</button></td></tr>`).join("")
         ||`<tr><td class="muted">Vuodelle ${y} ei ole suoritteita.</td></tr>`}</tbody></table>`;
   }
   h += `<div class="group">Vastuutahot</div><div class="bar"><button class="btn" data-act="editGroup" data-id="">+ Uusi vastuutaho</button></div>
@@ -713,11 +724,20 @@ function openMember(id){
     <div class="two"><label>Oikeustaso<select name="role">${ROLES.map(([k,l])=>`<option value="${k}" ${(m?m.role:"katselija")===k?"selected":""}>${l}</option>`).join("")}</select></label>
     <label>Koulutusryhmä<select name="group"><option value="">–</option>${trainingGroups().map(g=>`<option value="${g.id}" ${m&&m.group_id===g.id?"selected":""}>${esc(g.name)}</option>`).join("")}</select></label></div>
     ${S.R&&RQ().quals.length?`<label>Pätevyysryhmät</label><div>${RQ().quals.map(q=>`<label class="check"><input type="checkbox" name="qual" value="${q.id}" ${m&&RQ().member_quals.some(x=>x.member_id===m.id&&x.qual_id===q.id)?"checked":""}> ${esc(q.name)}</label>`).join("")}</div>`:""}
+    ${S.R?exemptBox(m):""}
     <div class="muted">Katselija näkee kaiken. Ryhmäkäyttäjä liittää kortteja vuoroille, vaihtaa vastuuryhmiä ja aikoja sekä luo kortteja avoimeen koriin. Pääkäyttäjä tekee lisäksi ylläpidon.</div>
     <p class="err" id="mErr"></p>
     <div class="actions">${m&&m.id!==S.me.id?`<button type="button" class="btn ghost" data-act="delMember" data-id="${m.id}">Poista</button>`:""}
       ${m?`<button type="button" class="btn" data-act="resetPw" data-id="${m.id}">Uusi salasana</button>`:""}<span style="flex:1"></span>
       <button type="button" class="btn ghost" data-act="close">Peruuta</button><button class="btn primary">${m?"Tallenna":"Luo tunnus"}</button></div></form>`);
+}
+function exemptYears(){ return [...new Set(RQ().requirements.map(r=>r.year))].filter(y=>y>=curYear()).sort(); }
+function exemptBox(m){
+  return exemptYears().map(y=>{
+    const rs=RQ().requirements.filter(r=>r.year===y).sort((a,b)=>a.sort-b.sort||a.name.localeCompare(b.name,"fi"));
+    const plain=rs.filter(r=>!hasCond(r)), cond=rs.filter(hasCond);
+    return `<label>Ei pakollinen tälle henkilölle (${y})</label><div data-exyear="${y}">${plain.map(r=>`<label class="check"><input type="checkbox" name="exempt" value="${r.id}" ${m&&isExempt(r.id,m.id)?"checked":""}> ${esc(r.name)}</label>`).join("")}</div>
+    <div class="muted">Suoritteet koskevat oletuksena kaikkia. Ruksaa ne, jotka eivät koske tätä henkilöä.${cond.length?` ${cond.map(r=>`${esc(r.name)}: ${esc(condText(r))}`).join(" ")}`:""}${m&&cond.length?` Tällä hetkellä ${cond.map(r=>`${esc(r.name)} ${applies(r,m.id)?"on":"ei ole"} pakollinen`).join(", ")}.`:""}</div>`; }).join("");
 }
 function showPassword(name, username, pw){
   openSheet(`<h2>Tunnukset: ${esc(name)}</h2><p>Anna nämä henkilölle. Salasana näytetään vain nyt, ja sovellus pyytää vaihtamaan sen ensimmäisellä kirjautumisella.</p>
@@ -740,6 +760,10 @@ function openReq(id){
     <label>Koskee<select name="qual"><option value="">Kaikkia</option>${RQ().quals.map(q=>`<option value="${q.id}" ${r&&r.qual_id===q.id?"selected":""}>${esc(q.name)}</option>`).join("")}</select></label>
     <label>Kuvaus<textarea name="description" rows="2">${esc(r?r.description:"")}</textarea></label>
     <label>Järjestys<input type="number" name="sort" value="${esc(r?r.sort:0)}"></label>
+    ${(()=>{ const others=RQ().requirements.filter(x=>x.year===y && (!r||x.id!==r.id)); if(!others.length) return "";
+      return `<label>Ehto: pakollinen vain, jos tämä on pakollinen<select name="cond_req"><option value="">– ei ehtoa –</option>${others.map(x=>`<option value="${x.id}" ${r&&r.cond_req===x.id?"selected":""}>${esc(x.name)}</option>`).join("")}</select></label>
+      <label>…eikä mikään näistä ole pakollinen</label><div>${others.map(x=>`<label class="check"><input type="checkbox" name="cond_not" value="${x.id}" ${r&&(r.cond_not||[]).includes(x.id)?"checked":""}> ${esc(x.name)}</label>`).join("")}</div>
+      <div class="muted">Esim. Hätäpoistuminen: pakollinen, kun Kuuma savu on pakollinen mutta PVAT 1 ja PVAT 2 eivät ole. Ehto lasketaan henkilön vapautuksista.</div>`; })()}
     <div class="actions">${r?`<button type="button" class="btn ghost" data-act="delReq" data-id="${r.id}">Poista</button>`:""}<span style="flex:1"></span>
     <button type="button" class="btn ghost" data-act="close">Peruuta</button><button class="btn primary">Tallenna</button></div></form>`);
 }
@@ -914,17 +938,25 @@ document.addEventListener("submit", async e=>{
     const args={p_name:f.name.value,p_username:f.username.value,p_role:f.role.value,p_group:f.group.value?+f.group.value:null};
     try{
       const quals = f.querySelector("[name=qual]") ? [...f.querySelectorAll("[name=qual]:checked")].map(x=>+x.value) : null;
-      if(f.dataset.id){ await rpc("app_update_member",{p_id:f.dataset.id,...args}); if(quals) await rpc("app_set_member_quals",{p_member:f.dataset.id,p_quals:quals}); toast("Tallennettu"); closeSheet(); await loadAll(); }
+      const exs = [...f.querySelectorAll("[data-exyear]")].map(d=>({y:+d.dataset.exyear, ids:[...d.querySelectorAll("[name=exempt]:checked")].map(x=>+x.value)}));
+      const saveEx = async mid => { for(const e of exs) await rpc("app_set_member_exempt",{p_member:mid,p_year:e.y,p_reqs:e.ids}); };
+      if(f.dataset.id){ await rpc("app_update_member",{p_id:f.dataset.id,...args}); if(quals) await rpc("app_set_member_quals",{p_member:f.dataset.id,p_quals:quals});
+        await saveEx(f.dataset.id); toast("Tallennettu"); closeSheet(); await loadAll(); }
       else { const r=await rpc("app_create_member",args); await loadAll(); const nm=S.members.find(x=>x.username===r.username);
-        if(quals&&nm&&quals.length) { await rpc("app_set_member_quals",{p_member:nm.id,p_quals:quals}); await loadAll(); } showPassword(f.name.value,r.username,r.password); }
+        if(nm&&((quals&&quals.length)||exs.some(e=>e.ids.length))) { if(quals&&quals.length) await rpc("app_set_member_quals",{p_member:nm.id,p_quals:quals});
+          for(const e of exs) if(e.ids.length) await rpc("app_set_member_exempt",{p_member:nm.id,p_year:e.y,p_reqs:e.ids}); await loadAll(); } showPassword(f.name.value,r.username,r.password); }
     }catch(err){ $("#mErr").textContent=err.message||"Tallennus epäonnistui"; }
   }
   else if(f.id==="qualForm"){
     try{ await act("app_save_qual",{p_id:f.dataset.id?+f.dataset.id:null,p_name:f.name.value,p_sort:+f.sort.value||0},"Tallennettu"); closeSheet(); }catch(_){}
   }
   else if(f.id==="reqForm"){
-    try{ await act("app_save_requirement",{p_id:f.dataset.id?+f.dataset.id:null,p_year:+f.year.value,p_name:f.name.value,p_description:f.description.value,
-      p_qual:f.qual.value?+f.qual.value:null,p_sort:+f.sort.value||0},"Tallennettu"); S.f.ryear=+f.year.value; closeSheet(); render(); }catch(_){}
+    try{ const id=await rpc("app_save_requirement",{p_id:f.dataset.id?+f.dataset.id:null,p_year:+f.year.value,p_name:f.name.value,p_description:f.description.value,
+      p_qual:f.qual.value?+f.qual.value:null,p_sort:+f.sort.value||0});
+      if(f.querySelector("[name=cond_not]")||f.cond_req){ const old=f.dataset.id?reqById(+f.dataset.id):null;
+        const cr=f.cond_req&&f.cond_req.value?+f.cond_req.value:null, cn=[...f.querySelectorAll("[name=cond_not]:checked")].map(x=>+x.value);
+        if(!(old&&old.year!==+f.year.value)) await rpc("app_set_req_condition",{p_id:id,p_cond_req:cr,p_cond_not:cn}); }
+      toast("Tallennettu"); S.f.ryear=+f.year.value; closeSheet(); await loadAll(); }catch(err){ toast(err.message||"Tallennus epäonnistui"); }
   }
   else if(f.id==="markForm"){
     const rid=+f.dataset.r, pid=f.dataset.p; const want=new Set([...f.querySelectorAll("[name=m]:checked")].map(x=>x.value));
