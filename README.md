@@ -18,10 +18,12 @@ Kausi luodaan Ylläpidossa. Harjoitukset tulevat maanantaille oletusajalla (19�
 
 Harjoituksen aloitusaika ja kesto kuuluvat korttiin, joten ne kulkevat kortin mukana. Kerta ilman korttia käyttää oletusaikaa.
 
+Ilmoittautuminen (Kyllä / Ehkä / Ei) on korttikohtainen ja tehdään etusivulla seuraavan harjoituksen kohdalla tai kerran tiedoissa.
+
 Kortin tila päätellään: kalenteroimatta (ei kerralla), kalenteroitu (tulevalla kerralla), pidetty (kerran päivä on ohi).
 
 ## Tietokannan muutokset (Supabase → SQL Editor, järjestyksessä)
-`supabase/01_schema.sql`, `02_functions.sql`, `03_seed.sql`, `04_search_path.sql`, `05_vuoron_vaihto_ja_kortin_aika.sql`. Ensimmäinen pääkäyttäjä luodaan erikseen (ohje `03_seed.sql`:n lopussa).
+`supabase/01_schema.sql`, `02_functions.sql`, `03_seed.sql`, `04_search_path.sql`, `05_vuoron_vaihto_ja_kortin_aika.sql`, `06_ilmoittautuminen.sql`. Ensimmäinen pääkäyttäjä luodaan erikseen (ohje `03_seed.sql`:n lopussa).
 
 ## Tietosuoja
 Tallennetaan nimi tai nimimerkki, käyttäjätunnus, salasanan tiiviste (bcrypt), koulutusryhmä, oikeustaso ja viimeisin käyttöpäivä. Taulut ovat lukossa (RLS ilman sääntöjä), ja kaikki toiminnot kulkevat kirjautumisen ja oikeustason tarkistavien funktioiden kautta. `config.js`:n avain on julkinen *publishable*-avain.

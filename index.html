@@ -135,6 +135,16 @@ table.adm tr:last-child td{border-bottom:0}
 .dates span{font-size:12px;padding:2px 6px;border-radius:6px;border:1px solid var(--line);background:var(--card)}
 .dates span.skip{text-decoration:line-through;color:var(--muted)}
 .rot{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.su{margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
+.su .lbl2{font-size:13px;font-weight:600;margin-bottom:6px}
+.su .seg button{padding:8px 16px;font-size:14px}
+.su .seg button.on[data-s=kylla]{background:var(--ok);color:#fff}
+.su .seg button.on[data-s=ehka]{background:var(--warn);color:#fff}
+.su .seg button.on[data-s=ei]{background:var(--accent);color:#fff}
+.su details{margin-top:8px;font-size:13.5px}
+.su summary{cursor:pointer;color:var(--muted)}
+.su .who{margin:4px 0 0}
+.su .who b{display:inline-block;min-width:52px}
 .logrow{font-size:13px;padding:7px 0;border-bottom:1px solid var(--line)}
 .logrow b{font-weight:600}
 </style>
@@ -164,7 +174,7 @@ const WDL = ["sunnuntai","maanantai","tiistai","keskiviikko","torstai","perjanta
 const MON = ["tammikuu","helmikuu","maaliskuu","huhtikuu","toukokuu","kesäkuu","heinäkuu","elokuu","syyskuu","lokakuu","marraskuu","joulukuu"];
 
 const S = { token:null, me:null, today:"", settings:{default_start:"19:00",default_end:"21:00"}, groups:[], seasons:[], practices:[],
-  cards:[], log:[], members:null, loaded:false, invalid:false, view:"etusivu",
+  cards:[], log:[], members:null, signups:[], memberCount:0, loaded:false, invalid:false, view:"etusivu",
   f:{ mode:"lista", mine:false, past:false, month:null, basket:null, state:"kalenteroimatta", q:"", hq:"", hgroup:"", logAll:false },
   preview:null };
 
@@ -211,7 +221,8 @@ async function rpc(fn, args={}){
 async function loadAll(){
   if(!S.token){ render(); return; }
   try{
-    const st = await rpc("app_state");
+    const [st, su] = await Promise.all([rpc("app_state"), rpc("app_signups").catch(()=>null)]);
+    if(su){ S.signups=su.signups||[]; S.memberCount=su.member_count||0; }
     Object.assign(S, { me:st.me, today:st.today, settings:st.settings, groups:st.groups, seasons:st.seasons, practices:st.practices,
       cards:st.cards, log:st.log, members:st.members, loaded:true, invalid:false });
     $("#status").textContent="";
@@ -265,7 +276,22 @@ function heroHtml(p){
       ${c.duration_min?`<dt>Kesto</dt><dd>${c.duration_min} min</dd>`:""}${linksOf(c).length?`<dt>Liitteet</dt><dd>${linkHtml(c)}</dd>`:""}</dl>`
      :`<div class="ttl" style="color:var(--warn)">Aihe puuttuu vielä</div>`}
     ${p.note?`<div class="notice" style="margin:10px 0 0">${esc(p.note)}</div>`:""}
+    ${signupBox(p)}
     <div class="links"><span style="flex:1"></span><button class="btn" data-act="openP" data-id="${p.id}">Avaa</button></div></div>`;
+}
+const SU = [["kylla","Kyllä"],["ehka","Ehkä"],["ei","Ei"]];
+function signupBox(p){
+  if(!p || p.cancelled) return "";
+  if(!p.card_id) return `<div class="su muted">Ilmoittautuminen aukeaa, kun harjoitukselle on valittu aihe.</div>`;
+  const list = S.signups.filter(x=>x.card_id===p.card_id);
+  const mine = (list.find(x=>x.member_id===S.me.id)||{}).status;
+  const past = p.date < S.today;
+  const by = k => list.filter(x=>x.status===k);
+  const none = Math.max(0, S.memberCount - list.length);
+  return `<div class="su"><div class="lbl2">${past?"Ilmoittautuneet":"Osallistutko?"}</div>
+    ${past?"":`<div class="seg">${SU.map(([k,l])=>`<button data-s="${k}" class="${mine===k?"on":""}" data-act="signup" data-c="${p.card_id}" data-v="${k}">${l} ${by(k).length}</button>`).join("")}</div>`}
+    <details><summary>Kyllä ${by("kylla").length} · Ehkä ${by("ehka").length} · Ei ${by("ei").length} · Ei vastannut ${none}</summary>
+    ${SU.map(([k,l])=>by(k).length?`<div class="who"><b>${l}:</b> ${by(k).map(x=>esc(x.name)).join(", ")}</div>`:"").join("")}</details></div>`;
 }
 function prow(p, next){
   const c = p.card_id ? C(p.card_id) : null;
@@ -417,6 +443,7 @@ function openPractice(id){
       ${edit&&!p.cancelled?`<div class="links"><span style="flex:1"></span><button class="btn small" data-act="openC" data-id="${c.id}">Muokkaa korttia</button><button class="btn small" data-act="detach" data-id="${p.id}">Irrota kortti</button><button class="btn small primary" data-act="pickCard" data-id="${p.id}">Vaihda kortti</button></div>`:""}</div>`
     : `<div class="card"><div class="muted">${p.cancelled?"Kerta on peruttu.":"Aihetta ei ole vielä valittu."}</div>
       ${edit&&!p.cancelled?`<div class="links"><span style="flex:1"></span><button class="btn primary" data-act="pickCard" data-id="${p.id}">Valitse kortti korista</button></div>`:""}</div>`;
+  if(c) h += signupBox(p);
   if(edit){
     if(!p.cancelled) h += `<h3>Vuoron vaihto</h3><div class="card"><div class="muted">Jos ${esc(gName(p.group_id))} ei voi pitää harjoitusta tänä päivänä, vaihda vuoro toisen kerran kanssa. Vastuutahot ja kortit vaihtavat paikkaa.</div>
       <div class="actions"><button class="btn primary" data-act="swapPick" data-id="${p.id}">Vaihda vuoro toisen kerran kanssa</button></div></div>`;
@@ -628,6 +655,9 @@ document.addEventListener("click", async e=>{
   else if(a==="detach"){ try{ await act("app_detach_card",{p_practice:id},"Kortti palasi koriin"); openPractice(id); }catch(_){} }
   else if(a==="cancelP"){ if(!confirm("Perutaanko kerta? Liitetty kortti palaa koriin.")) return;
     try{ await act("app_cancel_practice",{p_id:id,p_cancel:true,p_shift:false},"Kerta peruttu"); openPractice(id); }catch(_){} }
+  else if(a==="signup"){ const cid=el.dataset.c, v=el.dataset.v; const cur=(S.signups.find(x=>x.card_id===cid&&x.member_id===S.me.id)||{}).status;
+    const nv = cur===v ? null : v; const sheetOpen=$("#sheetBg").classList.contains("open"); const pid=(practiceOf(cid)||{}).id;
+    try{ await act("app_set_signup",{p_card:cid,p_status:nv}, nv?"Ilmoittautuminen tallennettu":"Vastaus poistettu"); if(sheetOpen&&pid) openPractice(pid); }catch(_){} }
   else if(a==="swapPick"){ openSwap(id); }
   else if(a==="swap"){ const x=P(el.dataset.a), y=P(el.dataset.b);
     if(!confirm(`Vaihdetaanko vuorot?\n${fmtD(x.date)}: ${gName(x.group_id)} → ${gName(y.group_id)}\n${fmtD(y.date)}: ${gName(y.group_id)} → ${gName(x.group_id)}\nKortit siirtyvät ryhmien mukana.`)) return;
