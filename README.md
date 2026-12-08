@@ -10,16 +10,18 @@ Harjoitusten aikataulutus Excelin tilalle. Etusivulla seuraava harjoitus ja tule
 | Taso | Oikeudet |
 |---|---|
 | Katselija | Näkee kaikki harjoitukset, korit ja historian |
-| Ryhmäkäyttäjä | Liittää ja siirtää kortteja kerroille (vastuuryhmän oma kori tai avoin kori), vaihtaa vastuutahon, ajan ja päivän, peruu ja lisää kertoja, luo kortteja avoimeen koriin |
+| Ryhmäkäyttäjä | Liittää ja siirtää kortteja kerroille (vastuuryhmän oma kori tai avoin kori), vaihtaa vuoron toisen kerran kanssa, muuttaa aikaa ja päivää, peruu ja lisää kertoja, luo kortteja avoimeen koriin |
 | Pääkäyttäjä | Kaikki edellinen sekä käyttäjät, kortit ryhmäkoreihin, kaudet, tauot, vuorokierto ja oletusaika |
 
 ## Kalenteri
-Kausi luodaan Ylläpidossa. Harjoitukset tulevat maanantaille oletusajalla (19–21). Arkipyhät (2. pääsiäispäivä, uudenvuodenpäivä, loppiainen, vappu, itsenäisyyspäivä, jouluaatto, joulupäivä, tapaninpäivä) jäävät pois automaattisesti. Sovellus ehdottaa kesätauon (juhannusta edeltävä maanantai – 31.7.) ja joulutauon (24.12.–1.1.), ja niitä voi muokata ennen luontia. Vastuuvuorot jaetaan kiertojärjestyksessä vain pidettäville kerroille.
+Kausi luodaan Ylläpidossa. Harjoitukset tulevat maanantaille oletusajalla (19–21). Arkipyhät (2. pääsiäispäivä, uudenvuodenpäivä, loppiainen, vappu, itsenäisyyspäivä, jouluaatto, joulupäivä, tapaninpäivä) jäävät pois automaattisesti. Sovellus ehdottaa kesätauon (juhannusta edeltävä maanantai – 31.7.) ja joulutauon (24.12.–1.1.), ja niitä voi muokata ennen luontia. Vastuuvuorot jaetaan kiertojärjestyksessä vain pidettäville kerroille. Vuorot pysyvät paikallaan: jos ryhmä ei voi pitää harjoitusta, se vaihtaa vuoron toisen kerran kanssa (vastuutahot ja kortit vaihtavat paikkaa). Peruttu kerta ei siirrä muita vuoroja.
+
+Harjoituksen aloitusaika ja kesto kuuluvat korttiin, joten ne kulkevat kortin mukana. Kerta ilman korttia käyttää oletusaikaa.
 
 Kortin tila päätellään: kalenteroimatta (ei kerralla), kalenteroitu (tulevalla kerralla), pidetty (kerran päivä on ohi).
 
 ## Tietokannan muutokset (Supabase → SQL Editor, järjestyksessä)
-`supabase/01_schema.sql`, `02_functions.sql`, `03_seed.sql`, `04_search_path.sql`. Ensimmäinen pääkäyttäjä luodaan erikseen (ohje `03_seed.sql`:n lopussa).
+`supabase/01_schema.sql`, `02_functions.sql`, `03_seed.sql`, `04_search_path.sql`, `05_vuoron_vaihto_ja_kortin_aika.sql`. Ensimmäinen pääkäyttäjä luodaan erikseen (ohje `03_seed.sql`:n lopussa).
 
 ## Tietosuoja
 Tallennetaan nimi tai nimimerkki, käyttäjätunnus, salasanan tiiviste (bcrypt), koulutusryhmä, oikeustaso ja viimeisin käyttöpäivä. Taulut ovat lukossa (RLS ilman sääntöjä), ja kaikki toiminnot kulkevat kirjautumisen ja oikeustason tarkistavien funktioiden kautta. `config.js`:n avain on julkinen *publishable*-avain.
