@@ -216,7 +216,7 @@ table.mx td.click{cursor:pointer}table.mx td.click{cursor:pointer}
 <script src="config.js"></script>
 <script>
 const TOKEN_KEY = "harpa_token";
-const ROLES = [["katselija","Katselija"],["ryhma","Ryhmäkäyttäjä"],["paa","Pääkäyttäjä"]];
+const ROLES = [["katselija","Käyttäjä"],["paa","Ylläpitäjä"]];
 const STATES = [["kalenteroimatta","Kalenteroimatta"],["kalenteroitu","Kalenteroitu"],["pidetty","Pidetty"],["kaikki","Kaikki"]];
 const WD = ["su","ma","ti","ke","to","pe","la"];
 const WDL = ["sunnuntai","maanantai","tiistai","keskiviikko","torstai","perjantai","lauantai"];
@@ -237,7 +237,9 @@ const fmtD = s => { const d=pd(s); return `${WD[d.getDay()]} ${d.getDate()}.${d.
 const fmtDY = s => { const d=pd(s); return `${WD[d.getDay()]} ${d.getDate()}.${d.getMonth()+1}.${d.getFullYear()}`; };
 const fmtLong = s => { const d=pd(s); const w=WDL[d.getDay()]; return `${w[0].toUpperCase()+w.slice(1)} ${d.getDate()}.${d.getMonth()+1}.${d.getFullYear()}`; };
 const daysTo = s => Math.round((pd(s)-pd(S.today))/86400000);
-const can = r => S.me && (r==="ryhma" ? ["ryhma","paa"].includes(S.me.role) : S.me.role===r);
+/* "ryhma" = Ryhmänjohtaja-kyky tai ylläpitäjä */
+const isRJ = mid => !!(S.R && S.R.quals && S.R.quals.some(q=>q.name==="Ryhmänjohtaja" && S.R.member_quals.some(x=>x.member_id===mid&&x.qual_id===q.id)));
+const can = r => !!S.me && (r==="ryhma" ? (S.me.role==="paa" || isRJ(S.me.id)) : S.me.role===r);
 const G = id => S.groups.find(g=>g.id===id);
 const gName = id => id==null ? "Avoin kori" : (G(id)||{}).name || "–";
 const gBadge = id => { const g=G(id); return g ? `<span class="gb" style="background:${esc(g.color)}">${esc(g.name)}</span>` : `<span class="gb" style="background:#8a8780">Ei vastuutahoa</span>`; };
@@ -373,7 +375,7 @@ function render(){
     <div class="foot"><button data-act="privacy">Mitä tietoja tallennetaan</button></div>`; return; }
   if(!S.loaded){ $("#main").innerHTML = `<div class="empty">Ladataan…</div>`; return; }
   const v = S.view==="korit" ? renderKorit() : S.view==="historia" ? renderHistoria() : S.view==="suoritteet" ? renderSuoritteet() : S.view==="admin" && can("paa") ? renderAdmin() : renderHome();
-  const roleTxt = (ROLES.find(r=>r[0]===S.me.role)||[])[1];
+  const roleTxt = ((ROLES.find(r=>r[0]===S.me.role)||[])[1]||"Käyttäjä") + (S.me.role!=="paa"&&isRJ(S.me.id)?" · Ryhmänjohtaja":"");
   $("#main").innerHTML = v + `<div class="foot">Kirjautuneena: ${esc(S.me.name)} · ${esc(roleTxt)}${S.me.group_id?` · ${esc(gName(S.me.group_id))}`:""}<br>
     ${S.R?`<button data-act="person" data-id="${S.me.id}">Oma henkilökortti</button>·`:""}<button data-act="password">Vaihda salasana</button>·<button data-act="privacy">Mitä tietoja tallennetaan</button>·<button data-act="logout">Kirjaudu ulos</button></div>`;
 }
@@ -496,7 +498,7 @@ function renderKorit(){
       return `<button class="chip ${String(b)===String(k)?"on":""}" data-act="basket" data-k="${k}">${esc(l)}<b>${n}</b></button>`; }).join("")}</div>
     <div class="bar"><div class="seg">${STATES.map(([k,l])=>`<button class="${S.f.state===k?"on":""}" data-act="cstate" data-k="${k}">${l} ${counts[k]}</button>`).join("")}</div>
     <input type="search" id="cq" placeholder="Hae harjoituskorttia" value="${esc(S.f.q)}"></div>`;
-  if(bid===null) h += `<div class="muted" style="margin:-2px 2px 10px">Avoimesta korista mikä tahansa ryhmä voi poimia kortin omalle vuorolleen. Ryhmäkäyttäjät luovat uudet kortit tänne.</div>`;
+  if(bid===null) h += `<div class="muted" style="margin:-2px 2px 10px">Avoimesta korista mikä tahansa ryhmä voi poimia kortin omalle vuorolleen. Ryhmänjohtajat luovat uusia kortteja tänne tai oman ryhmänsä koriin.</div>`;
   else h += `<div class="muted" style="margin:-2px 2px 10px">${esc(gName(bid))}n kortit. Ne liitetään ${esc(gName(bid))}n vuoroille. Ryhmäkoriin kortteja lisää pääkäyttäjä.</div>`;
   const cardsH = list.length ? `<div class="cardgrid">${list.map(c=>cardHtml(c)).join("")}</div>` : `<div class="empty">Ei harjoituskortteja tässä näkymässä.</div>`;
   if(!can("ryhma")) return `<div class="narrow">${h}${cardsH}</div>`;
@@ -792,8 +794,10 @@ function openCard(id){
       <dl class="kv">${c.goals?`<dt>Tavoitteet</dt><dd>${esc(c.goals)}</dd>`:""}<dt>Kori</dt><dd>${esc(gName(c.basket))}</dd>${c.created_by_name?`<dt>Luonut</dt><dd>${esc(c.created_by_name)}</dd>`:""}</dl>
       <div class="actions"><button class="btn" data-act="close">Sulje</button></div>`); return;
   }
-  const basketSel = can("paa") ? `<label>Kori<select name="basket"><option value="">Avoin kori</option>${trainingGroups().map(g=>`<option value="${g.id}" ${c&&c.basket===g.id?"selected":""}>${esc(g.name)}</option>`).join("")}</select></label>`
-    : `<div class="muted">Kori: ${esc(gName(c?c.basket:null))}${c?"":" (ryhmäkäyttäjä luo kortit avoimeen koriin)"}</div>`;
+  const myG = S.me.group_id && trainingGroups().some(g=>g.id===S.me.group_id) ? S.me.group_id : null;
+  const rjMove = !can("paa") && myG && (!c || c.basket==null || c.basket===myG);
+  const basketSel = can("paa") || rjMove ? `<label>Kori<select name="basket"><option value="">Avoin kori</option>${trainingGroups().filter(g=>can("paa")||g.id===myG).map(g=>`<option value="${g.id}" ${c&&c.basket===g.id?"selected":""}>${esc(g.name)}</option>`).join("")}</select></label>`
+    : `<div class="muted">Kori: ${esc(gName(c?c.basket:null))}${c?"":" (ilman omaa koulutusryhmää kortit luodaan avoimeen koriin)"}</div>`;
   const delOk = c && st!=="pidetty" && (can("paa") || (c.basket==null && c.created_by===S.me.id));
   openSheet(`<h2>${c?"Harjoituskortti":"Uusi harjoituskortti"}</h2>
     ${c?`<div class="row1" style="margin-bottom:8px"><span class="pill ${st}">${stateLabel(st)}</span>${p?`<span class="muted">${esc(fmtDY(p.date))} · ${esc(gName(p.group_id))}</span>`:""}
@@ -838,11 +842,11 @@ function openMember(id){
   openSheet(`<h2>${m?"Muokkaa käyttäjää":"Uusi käyttäjä"}</h2><form class="f" id="memberForm" data-id="${m?m.id:""}">
     <div class="two"><label>Nimi tai nimimerkki<input name="name" required maxlength="40" value="${esc(m?m.name:"")}"></label>
     <label>Käyttäjätunnus<input name="username" required pattern="[a-zA-Z0-9._\\-]{2,30}" autocapitalize="none" spellcheck="false" value="${esc(m?m.username:"")}"></label></div>
-    <div class="two"><label>Oikeustaso<select name="role">${ROLES.map(([k,l])=>`<option value="${k}" ${(m?m.role:"katselija")===k?"selected":""}>${l}</option>`).join("")}</select></label>
+    <div class="two"><label>Taso<select name="role">${ROLES.map(([k,l])=>`<option value="${k}" ${(m?m.role:"katselija")===k?"selected":""}>${l}</option>`).join("")}</select></label>
     <label>Koulutusryhmä<select name="group"><option value="">–</option>${trainingGroups().map(g=>`<option value="${g.id}" ${m&&m.group_id===g.id?"selected":""}>${esc(g.name)}</option>`).join("")}</select></label></div>
     ${S.R&&RQ().quals.length?`<label>Kyvyt</label><div>${RQ().quals.map(q=>`<label class="check"><input type="checkbox" name="qual" value="${q.id}" ${m&&RQ().member_quals.some(x=>x.member_id===m.id&&x.qual_id===q.id)?"checked":""}> ${esc(q.name)}</label>`).join("")}</div>`:""}
     ${S.R?exemptBox(m):""}
-    <div class="muted">Katselija näkee kaiken. Ryhmäkäyttäjä liittää kortteja vuoroille, vaihtaa vastuuryhmiä ja aikoja sekä luo kortteja avoimeen koriin. Pääkäyttäjä tekee lisäksi ylläpidon.</div>
+    <div class="muted">Käyttäjä näkee harjoitukset ja korit sekä omat tietonsa. Ryhmänjohtaja-kyky (Kyvyt-kohta) antaa oikeuden liittää kortteja kerroille, vaihtaa vuoroja, muokata kortteja, luoda kortteja avoimeen ja oman ryhmän koriin sekä merkitä suorituksia ja nähdä kaikkien suoritukset. Ylläpitäjä tekee lisäksi ylläpidon.</div>
     <p class="err" id="mErr"></p>
     <div class="actions">${m&&m.id!==S.me.id?`<button type="button" class="btn ghost" data-act="delMember" data-id="${m.id}">Poista</button>`:""}
       ${m?`<button type="button" class="btn" data-act="resetPw" data-id="${m.id}">Uusi salasana</button>`:""}<span style="flex:1"></span>
@@ -1050,7 +1054,7 @@ document.addEventListener("submit", async e=>{
   }
   else if(f.id==="cardForm"){
     const c = f.dataset.id ? C(f.dataset.id) : null;
-    const basket = can("paa") ? (f.basket.value?+f.basket.value:null) : (c?c.basket:null);
+    const basket = f.basket ? (f.basket.value?+f.basket.value:null) : (c?c.basket:null);
     try{ const id=await rpc("app_save_card",{p_id:f.dataset.id||null,p_title:f.title.value,p_description:f.description.value,p_goals:f.goals.value,
         p_equipment:f.equipment.value,p_duration:f.duration.value===""?null:+f.duration.value,p_start:tV(f.start)||null,p_links:f.links.value,p_basket:basket});
       if(f.location && f.location.value.trim()!==((c&&c.location)||"")) await rpc("app_set_card_location",{p_card:id,p_location:f.location.value});
