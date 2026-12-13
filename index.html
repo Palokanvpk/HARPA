@@ -161,7 +161,9 @@ table.mx td.click{cursor:pointer}table.mx td.click{cursor:pointer}
 .rb{display:inline-block;font-size:11.5px;font-weight:600;padding:2px 8px;border-radius:999px;border:1px solid var(--info);color:var(--info);white-space:nowrap}
 .rbox{border:2px dashed var(--line);border-radius:var(--r);padding:10px;margin-bottom:8px;background:var(--card)}
 .rbox.rbox-empty{padding:18px 14px;text-align:center}
-.plan{margin-top:14px}.plan h3{margin:0 0 6px}
+.plan{margin-top:14px}
+.sheet h3.sec{font-size:18px;font-weight:800;margin:22px 0 8px;padding-top:14px;border-top:3px solid var(--line);display:flex;align-items:center;gap:8px}
+.sheet h3.sec::before{content:"";width:5px;height:20px;border-radius:3px;background:var(--accent)}
 .plbtns{display:flex;flex-wrap:wrap;gap:6px}
 .plhead{display:flex;align-items:center;margin:10px 0 4px}
 .plgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px}
@@ -209,7 +211,7 @@ table.mx td.click{cursor:pointer}table.mx td.click{cursor:pointer}
   .home .heroCol{position:sticky;top:110px}
   .sheet{max-width:1040px;padding:20px 22px 26px}
   .psheet{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:22px;align-items:start}
-  .psheet .pcol h3:first-child{margin-top:0}
+  .psheet .pcol h3:first-child{margin-top:0;border-top:0;padding-top:0}
   .cardgrid{grid-template-columns:repeat(2,minmax(0,1fr))}
   .split{grid-template-columns:minmax(0,1fr) 400px}
 }
@@ -666,13 +668,13 @@ function openAddComp(rid, mid){
 function practiceReqBox(p){
   if(p.cancelled||!can("ryhma")) return "";
   const c=p.card_id?C(p.card_id):null;
-  const emptyBox = t => `<h3>Pakolliset suoritteet</h3><div class="rbox rbox-empty"><span class="muted">${t}</span></div>`;
+  const emptyBox = t => `<h3 class="sec">Suoritteiden kirjaaminen</h3><div class="rbox rbox-empty"><span class="muted">${t}</span></div>`;
   if(!c) return emptyBox("Pakolliset suoritteet tulevat harjoituskortilta, kun harjoituskortti on valittu.");
   const rs=reqsOfCard(c.id).filter(r=>r.year===+p.date.slice(0,4));
   if(!rs.length) return emptyBox("Tähän harjoitukseen ei ole määritelty pakollisia suoritteita. Voit lisätä ne harjoituskortille kohdasta <b>Muokkaa harjoituskorttia</b>.");
   const ppl=RQ().people||[]; const yes=new Set(S.signups.filter(x=>x.card_id===c.id&&x.status==="kylla").map(x=>x.member_id));
   const cand=ppl.slice().sort((a,b)=>(yes.has(b.id)-yes.has(a.id))||a.name.localeCompare(b.name,"fi"));
-  return `<h3>Pakolliset suoritteet</h3><div class="muted" style="margin-bottom:6px">Raahaa suorittaneet laatikkoon tai käytä Merkitse-painiketta. Vihreäreunaiset ilmoittautuivat.</div>
+  return `<h3 class="sec">Suoritteiden kirjaaminen</h3><div class="muted" style="margin-bottom:6px">Raahaa suorittaneet laatikkoon tai käytä Merkitse-painiketta. Vihreäreunaiset ilmoittautuivat.</div>
     ${rs.map(r=>{ const here=RQ().completions.filter(x=>x.req_id===r.id&&x.practice_id===p.id); const before=new Set(RQ().completions.filter(x=>x.req_id===r.id&&x.practice_id!==p.id).map(x=>x.member_id)).size;
       return `<div class="rbox" data-rdrop="${r.id}" data-p="${p.id}"><div class="rt">${esc(reqLabel(r))} ${r.year}<span style="flex:1"></span><button class="btn small" data-act="markReq" data-r="${r.id}" data-p="${p.id}">Merkitse</button></div>
         ${here.map(x=>{ const m=ppl.find(q=>q.id===x.member_id); return `<span class="pchip done" data-act="unmark" data-r="${r.id}" data-m="${x.member_id}" data-p="${p.id}" title="Poista tämän kerran merkintä">${esc(m?m.name:"?")} ✕</span>`; }).join("")||`<span class="muted">Ei vielä merkintöjä tältä kerralta.</span>`}
@@ -710,9 +712,9 @@ function plUsed(kind){ const pl=PL(); const s=new Set();
   return s; }
 const vehById = id => (PL().vehicles||[]).find(v=>v.id===id);
 function planBoxHtml(p){
-  const pl=PL(); if(pl.pid!==p.id) return `<h3>Harjoituksen suunnittelu</h3><div class="muted">Ladataan…</div>`;
+  const pl=PL(); if(pl.pid!==p.id) return `<h3 class="sec">Harjoituksen suunnittelu</h3><div class="muted">Ladataan…</div>`;
   const ed = can("ryhma") && !p.cancelled;
-  let h = `<h3>Harjoituksen suunnittelu</h3>`;
+  let h = `<h3 class="sec">Harjoituksen suunnittelu</h3>`;
   if(ed) h += `<div class="plbtns"><button class="btn small" data-act="plAutoG" data-id="${p.id}">Jaa ryhmiin automaattisesti</button><button class="btn small" data-act="plManG" data-id="${p.id}">Jaa ryhmiin manuaalisesti</button>
     <button class="btn small" data-act="plAutoC" data-id="${p.id}">Jaa autoihin automaattisesti</button><button class="btn small" data-act="plManC" data-id="${p.id}">Jaa autoihin manuaalisesti</button></div>
     <div class="muted" style="margin:4px 0 6px">Jako tehdään Kyllä-ilmoittautuneista. ★ = ryhmänjohtaja, C = C-kortti, <span style="color:#c62828">●</span> = pakollinen suorite puuttuu.${pl.groups||pl.cars?" Valitse kohde ja klikkaa henkilöä tai raahaa henkilö paikalleen.":""}</div>`;
@@ -868,9 +870,9 @@ function openPractice(id){
     <div id="planBox" class="plan" data-p="${p.id}">${planBoxHtml(p)}</div>`;
   let right = practiceReqBox(p);
   if(edit){
-    if(!p.cancelled) right += `<h3>Vuoron vaihto</h3><div class="card"><div class="muted">Jos ${esc((G(p.group_id)||{name:"vastuutaho"}).name)} ei voi pitää harjoitusta tänä päivänä, vaihda vuoro toisen harjoituskerran kanssa. Vastuutahot ja harjoituskortit vaihtavat paikkaa.</div>
+    if(!p.cancelled) right += `<h3 class="sec">Vuoron vaihto</h3><div class="card"><div class="muted">Jos ${esc((G(p.group_id)||{name:"vastuutaho"}).name)} ei voi pitää harjoitusta tänä päivänä, vaihda vuoro toisen harjoituskerran kanssa. Vastuutahot ja harjoituskortit vaihtavat paikkaa.</div>
       <div class="actions"><button class="btn primary" data-act="swapPick" data-id="${p.id}">Vaihda vuoro toisen harjoituskerran kanssa</button></div></div>`;
-    right += `<h3>Muuta harjoituskertaa</h3><form class="f card" id="practiceForm" data-id="${p.id}">
+    right += `<h3 class="sec">Muuta harjoituskertaa</h3><form class="f card" id="practiceForm" data-id="${p.id}">
       <div class="two"><label>Päivä${dIn("date",p.date,"required")}</label>
       ${can("paa")?`<label>Vastuutaho (pääkäyttäjä)<select name="group">${groupOptions(p.group_id,true)}</select></label>`:`<input type="hidden" name="group" value="${p.group_id??""}">`}</div>
       <div class="muted">Aika, kesto ja paikka kuuluvat harjoituskorttiin, joten ne muutetaan harjoituskortilta ja ne kulkevat kortin mukana.</div>
