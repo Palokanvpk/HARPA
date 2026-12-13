@@ -27,10 +27,12 @@ Pääkäyttäjä ylläpitää pätevyysryhmiä (esim. savusukeltajat) ja vuoden 
 
 Suoritteet koskevat lähtökohtaisesti kaikkia. Käyttäjän tiedoissa ruksataan ne suoritteet, jotka eivät ole hänelle pakollisia (vapautus). Suoritteelle voi asettaa ehdon: esim. Hätäpoistuminen on pakollinen vain, kun Kuuma savu on pakollinen mutta PVAT 1 ja PVAT 2 eivät ole. Kopioitaessa seuraavalle vuodelle ehdot ja vapautukset siirtyvät mukana.
 
+Harjoituskortille voi lisätä tiedostoja (enintään 25 Mt / tiedosto). Ne tallennetaan Supabase Storagen yksityiseen kansioon `harpa-liitteet`, ja palvelinfunktio `liitteet` tarkistaa HARPAn kirjautumisen ennen lyhytaikaisen lataus- tai lähetysosoitteen antamista. Tiedostot säilyvät enintään 13 kuukautta.
+
 Kyvyt (esim. Ryhmänjohtaja, C-kortti, Savusukeltaja) ovat henkilökohtaisia, ja ne valitaan käyttäjän tiedoista. Pääkäyttäjä näkee Suoritteet-välilehdellä kaikki kirjatut suoritukset ja voi kirjata suorituksen harjoitusten ulkopuolella vapaalle päivälle lisätiedon kanssa.
 
 ## Tietokannan muutokset (Supabase → SQL Editor, järjestyksessä)
-`supabase/01_schema.sql`, `02_functions.sql`, `03_seed.sql`, `04_search_path.sql`, `05_vuoron_vaihto_ja_kortin_aika.sql`, `06_ilmoittautuminen.sql`, `07_suoritteet.sql`, `08_vapautukset.sql`, `09_kortin_paikka.sql`, `10_kyvyt_ja_suoritukset.sql`. Ensimmäinen pääkäyttäjä luodaan erikseen (ohje `03_seed.sql`:n lopussa).
+`supabase/01_schema.sql`, `02_functions.sql`, `03_seed.sql`, `04_search_path.sql`, `05_vuoron_vaihto_ja_kortin_aika.sql`, `06_ilmoittautuminen.sql`, `07_suoritteet.sql`, `08_vapautukset.sql`, `09_kortin_paikka.sql`, `10_kyvyt_ja_suoritukset.sql`, `11_liitteet.sql` (+ valinnainen `11b_liitteet_siivous.sql`). Palvelinfunktio `supabase/functions/liitteet` julkaistaan Supabaseen ilman JWT-tarkistusta. Ensimmäinen pääkäyttäjä luodaan erikseen (ohje `03_seed.sql`:n lopussa).
 
 ## Tietosuoja
 Tallennetaan nimi tai nimimerkki, käyttäjätunnus, salasanan tiiviste (bcrypt), koulutusryhmä, oikeustaso ja viimeisin käyttöpäivä. Taulut ovat lukossa (RLS ilman sääntöjä), ja kaikki toiminnot kulkevat kirjautumisen ja oikeustason tarkistavien funktioiden kautta. `config.js`:n avain on julkinen *publishable*-avain.
