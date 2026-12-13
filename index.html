@@ -168,7 +168,18 @@ table.mx td.click{cursor:pointer}table.mx td.click{cursor:pointer}
 .plbox{margin-bottom:0;cursor:pointer}.plseat{padding:3px 4px;border-radius:6px;margin-top:2px;cursor:pointer}
 .pltgt{outline:2px solid var(--info);outline-offset:-2px;background:color-mix(in srgb,var(--info) 8%,var(--card))}
 .plseat.drop{outline:2px dashed var(--info)}
-.plx{cursor:pointer;color:var(--muted);padding:0 2px}.plx:hover{color:var(--bad)}
+.cars{display:flex;flex-direction:column;gap:8px}
+.car{display:grid;grid-template-columns:64px 1fr minmax(0,1fr);border:2px solid var(--ink);border-radius:10px;overflow:hidden;background:var(--card)}
+.carname{display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:20px;font-weight:800;border-right:2px solid var(--ink);gap:4px}
+.carname .muted{font-size:11px;font-weight:600}
+.carback{display:grid}.carfront{display:grid;border-left:2px solid var(--ink)}
+.car:not(:has(.carfront)){grid-template-columns:64px 1fr}
+.seat{position:relative;min-height:34px;padding:14px 4px 3px;border-bottom:1px solid var(--line);border-right:1px solid var(--line);cursor:pointer;text-align:center}
+.carfront .seat{border-right:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.seat .sl{position:absolute;top:1px;left:5px;font-size:11px;font-weight:700;color:var(--muted)}
+.seat .pchip{margin:0}.seat.drop{outline:2px dashed var(--info);outline-offset:-2px}
+.seat.rjseat .sl,.seat.cseat .sl{color:var(--ink)}
+.plx{cursor:pointer;color:var(--muted);padding:0 2px}.plx:hover{color:#c62828}
 .rbox.drop{border-color:var(--info);background:color-mix(in srgb,var(--info) 8%,var(--card))}
 .rbox .rt{font-weight:600;margin-bottom:6px;display:flex;gap:8px;align-items:center}
 .pchip{display:inline-block;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:4px 10px;margin:3px 3px 0 0;font-size:13px;cursor:grab;user-select:none}
@@ -691,11 +702,11 @@ function plChip(p, mid, rm){
   const miss = can("ryhma") ? plMissing(p, mid) : [];
   const tags = (plRJ(mid)?" ★":"") + (hasC(mid)?" C":"");
   return `<span class="pchip ${plYes(p).includes(mid)?"yes":""}" ${can("ryhma")?`draggable="true" data-person="${mid}"`:""}
-    title="${miss.length?"Puuttuu: "+esc(miss.map(r=>r.name).join(", ")):""}">${esc(plName(mid))}<b class="muted" style="font-weight:600">${tags}</b>${miss.length?` <span style="color:var(--bad)">●</span>`:""}${rm&&can("ryhma")?` <span class="plx" data-act="plRm" data-rm="${rm}" data-m="${mid}" title="Poista">✕</span>`:""}</span>`;
+    title="${miss.length?"Puuttuu: "+esc(miss.map(r=>r.name).join(", ")):""}">${esc(plName(mid))}<b class="muted" style="font-weight:600">${tags}</b>${miss.length?` <span style="color:#c62828">●</span>`:""}${rm&&can("ryhma")?` <span class="plx" data-act="plRm" data-rm="${rm}" data-m="${mid}" title="Poista">✕</span>`:""}</span>`;
 }
 function plUsed(kind){ const pl=PL(); const s=new Set();
   if(kind==="groups") (pl.groups||[]).forEach(g=>g.forEach(m=>s.add(m)));
-  else (pl.cars||[]).forEach(c=>{ if(c.rj) s.add(c.rj); if(c.c) s.add(c.c); (c.m||[]).forEach(m=>s.add(m)); });
+  else (pl.cars||[]).forEach(c=>{ if(c.rj) s.add(c.rj); if(c.c) s.add(c.c); (c.m||[]).forEach(m=>m&&s.add(m)); });
   return s; }
 const vehById = id => (PL().vehicles||[]).find(v=>v.id===id);
 function planBoxHtml(p){
@@ -704,7 +715,7 @@ function planBoxHtml(p){
   let h = `<h3>Harjoituksen suunnittelu</h3>`;
   if(ed) h += `<div class="plbtns"><button class="btn small" data-act="plAutoG" data-id="${p.id}">Jaa ryhmiin automaattisesti</button><button class="btn small" data-act="plManG" data-id="${p.id}">Jaa ryhmiin manuaalisesti</button>
     <button class="btn small" data-act="plAutoC" data-id="${p.id}">Jaa autoihin automaattisesti</button><button class="btn small" data-act="plManC" data-id="${p.id}">Jaa autoihin manuaalisesti</button></div>
-    <div class="muted" style="margin:4px 0 6px">Jako tehdään Kyllä-ilmoittautuneista. ★ = ryhmänjohtaja, C = C-kortti, <span style="color:var(--bad)">●</span> = pakollinen suorite puuttuu.${pl.groups||pl.cars?" Valitse kohde ja klikkaa henkilöä tai raahaa henkilö paikalleen.":""}</div>`;
+    <div class="muted" style="margin:4px 0 6px">Jako tehdään Kyllä-ilmoittautuneista. ★ = ryhmänjohtaja, C = C-kortti, <span style="color:#c62828">●</span> = pakollinen suorite puuttuu.${pl.groups||pl.cars?" Valitse kohde ja klikkaa henkilöä tai raahaa henkilö paikalleen.":""}</div>`;
   const tgt = S.plTarget||"";
   if(pl.groups){
     h += `<div class="plhead"><b>Ryhmät</b><span style="flex:1"></span>${ed?`<button class="btn small ghost" data-act="plClear" data-k="groups" data-id="${p.id}">Tyhjennä</button>`:""}</div><div class="plgrid">`;
@@ -713,12 +724,17 @@ function planBoxHtml(p){
     h += `</div>`;
   }
   if(pl.cars){
-    h += `<div class="plhead"><b>Autot</b><span style="flex:1"></span>${ed?`<button class="btn small ghost" data-act="plClear" data-k="cars" data-id="${p.id}">Tyhjennä</button>`:""}</div><div class="plgrid">`;
-    h += pl.cars.map((c,i)=>{ const v=vehById(c.v)||{name:"?",other_seats:0};
-      const seat=(role,lbl,mid,ok)=>`<div class="plseat ${tgt===`c:${i}:${role}`?"pltgt":""}" ${ed?`data-pdrop="c:${i}:${role}" data-act="plTgt" data-t="c:${i}:${role}"`:""}><span class="muted">${lbl}</span> ${mid?plChip(p,mid,ed?`c:${i}:${role}`:"")+(ok(mid)||!ed?"":` <span class="pill warn">ei kykyä</span>`):`<span class="muted">–</span>`}</div>`;
-      return `<div class="rbox plbox"><div class="rt">${esc(v.name)}<span style="flex:1"></span><span class="muted">${(c.rj?1:0)+(c.c?1:0)+(c.m||[]).length}/${(v.rj_seat?1:0)+(v.c_seat?1:0)+v.other_seats}</span></div>
-        ${v.rj_seat?seat("rj","Ryhmänjohtaja:",c.rj,plRJ):""}${v.c_seat?seat("c","C-kuljettaja:",c.c,hasC):""}
-        <div class="plseat ${tgt===`c:${i}:m`?"pltgt":""}" ${ed?`data-pdrop="c:${i}:m" data-act="plTgt" data-t="c:${i}:m"`:""}><span class="muted">Muut (${(c.m||[]).length}/${v.other_seats}):</span> ${(c.m||[]).map(m=>plChip(p,m,ed?`c:${i}:m`:"")).join("")}</div></div>`; }).join("");
+    h += `<div class="plhead"><b>Autot</b><span style="flex:1"></span>${ed?`<button class="btn small ghost" data-act="plClear" data-k="cars" data-id="${p.id}">Tyhjennä</button>`:""}</div><div class="cars">`;
+    h += pl.cars.map((c,i)=>{ const v=vehById(c.v)||{name:"?",other_seats:0,rj_seat:false,c_seat:false};
+      const cell=(role,lbl,mid,ok,cls)=>`<div class="seat ${cls||""} ${tgt===`c:${i}:${role}`?"pltgt":""} ${mid?"full":""}" ${ed?`data-pdrop="c:${i}:${role}" data-act="plTgt" data-t="c:${i}:${role}"`:""}>
+        <span class="sl">${lbl}</span>${mid?plChip(p,mid,ed?`c:${i}:${role}`:"")+(ok(mid)||!ed?"":`<span class="pill warn">ei kykyä</span>`):""}</div>`;
+      const n=v.other_seats, order=n===4?[2,4,3,1]:Array.from({length:n},(_,k)=>k+1);
+      const front=v.rj_seat||v.c_seat, cols=front?1:Math.min(3,Math.max(1,Math.ceil(n/3))), rows=Math.max(1,front?n:Math.ceil(n/cols));
+      const back=order.map(k=>cell("s"+k, k, (c.m||[])[k-1], ()=>true)).join("");
+      const fr=front?`<div class="carfront" style="grid-template-rows:repeat(${(v.c_seat?1:0)+(v.rj_seat?1:0)},1fr)">${v.c_seat?cell("c","C",c.c,hasC,"cseat"):""}${v.rj_seat?cell("rj","RJ",c.rj,plRJ,"rjseat"):""}</div>`:"";
+      const used=(c.rj?1:0)+(c.c?1:0)+(c.m||[]).filter(Boolean).length, tot=(v.rj_seat?1:0)+(v.c_seat?1:0)+n;
+      return `<div class="car"><div class="carname">${esc(v.name)}<span class="muted">${used}/${tot}</span></div>
+        <div class="carback" style="grid-template-columns:repeat(${cols},1fr);grid-template-rows:repeat(${rows},auto)">${back}</div>${fr}</div>`; }).join("");
     h += `</div>`;
   }
   if(!pl.groups && !pl.cars) h += `<div class="muted">${ed?"Ryhmiä tai autoja ei ole vielä jaettu.":"Ryhmiä tai autoja ei ole vielä jaettu."}</div>`;
@@ -726,7 +742,7 @@ function planBoxHtml(p){
     const kind = tgt.startsWith("c:") ? "cars" : tgt.startsWith("g:") ? "groups" : (pl.groups?"groups":"cars");
     const used = plUsed(kind), yes=plYes(p);
     const others = (RQ().people||[]).map(x=>x.id).filter(m=>!yes.includes(m)).sort((a,b)=>plName(a).localeCompare(plName(b),"fi"));
-    h += `<div class="rbox" data-pdrop="pool"><div class="rt">Jakamatta (${kind==="cars"?"autot":"ryhmät"})${tgt?` → ${esc(tgt.startsWith("g:")?"Ryhmä "+(+tgt.split(":")[1]+1):(vehById(pl.cars[+tgt.split(":")[1]].v)||{}).name+" "+({rj:"ryhmänjohtaja",c:"C-kuljettaja",m:"muut"})[tgt.split(":")[2]])}`:" – valitse ensin kohde"}</div>
+    h += `<div class="rbox" data-pdrop="pool"><div class="rt">Jakamatta (${kind==="cars"?"autot":"ryhmät"})${tgt?` → ${esc(tgt.startsWith("g:")?"Ryhmä "+(+tgt.split(":")[1]+1):(vehById(pl.cars[+tgt.split(":")[1]].v)||{}).name+" "+(({rj:"ryhmänjohtaja",c:"C-kuljettaja",m:"vapaa paikka"})[tgt.split(":")[2]]||"paikka "+tgt.split(":")[2].slice(1)))}`:" – valitse ensin kohde"}</div>
       <div class="muted" style="margin:2px 0">Ilmoittautuneet</div>${yes.filter(m=>!used.has(m)).map(m=>`<span data-act="plAdd" data-m="${m}">${plChip(p,m,"")}</span>`).join("")||`<span class="muted">–</span>`}
       <details><summary class="muted">Muut henkilöt</summary>${others.filter(m=>!used.has(m)).map(m=>`<span data-act="plAdd" data-m="${m}">${plChip(p,m,"")}</span>`).join("")}</details></div>`;
   }
@@ -759,23 +775,28 @@ function autoGroups(p, n){
 function autoCars(p){
   const vs=PL().vehicles||[]; let pool=plYes(p).slice();
   const take=f=>{ const i=pool.findIndex(f); return i<0?null:pool.splice(i,1)[0]; };
-  const cars=vs.map(v=>({v:v.id, rj:null, c:null, m:[]}));
+  const cars=vs.map(v=>({v:v.id, rj:null, c:null, m:Array(v.other_seats).fill(null)}));
   cars.forEach((c,i)=>{ const v=vs[i]; if(v.c_seat) c.c = take(m=>hasC(m)&&!plRJ(m)) || take(hasC); });
   cars.forEach((c,i)=>{ const v=vs[i]; if(v.rj_seat) c.rj = take(m=>plRJ(m)&&!hasC(m)) || take(plRJ); });
   let moved=true; while(pool.length && moved){ moved=false;
-    for(let i=0;i<cars.length && pool.length;i++){ if(cars[i].m.length < vs[i].other_seats){ cars[i].m.push(pool.shift()); moved=true; } } }
+    for(let i=0;i<cars.length && pool.length;i++){ const k=cars[i].m.indexOf(null); if(k>=0){ cars[i].m[k]=pool.shift(); moved=true; } } }
   return {cars, left:pool.length};
 }
-function plRemove(spec, mid){ const pl=PL(), [k,i,role]=spec.split(":");
-  if(k==="g") pl.groups[+i]=pl.groups[+i].filter(m=>m!==mid);
-  else { const c=pl.cars[+i]; if(role==="m") c.m=(c.m||[]).filter(m=>m!==mid); else if(c[role]===mid) c[role]=null; }
+const plClearCar = (c, mid) => { if(c.rj===mid) c.rj=null; if(c.c===mid) c.c=null; c.m=(c.m||[]).map(m=>m===mid?null:m); };
+function plRemove(spec, mid){ const pl=PL(), [k,i]=spec.split(":");
+  if(k==="g") pl.groups[+i]=pl.groups[+i].filter(m=>m!==mid); else plClearCar(pl.cars[+i], mid);
   return k==="g"?"groups":"cars"; }
 function plPlace(spec, mid){ const pl=PL(), [k,i,role]=spec.split(":");
   if(k==="g"){ pl.groups.forEach((g,j)=>pl.groups[j]=g.filter(m=>m!==mid)); pl.groups[+i].push(mid); return "groups"; }
-  pl.cars.forEach(c=>{ if(c.rj===mid) c.rj=null; if(c.c===mid) c.c=null; c.m=(c.m||[]).filter(m=>m!==mid); });
   const c=pl.cars[+i], v=vehById(c.v)||{other_seats:0};
-  if(role==="m"){ if((c.m||[]).length>=v.other_seats){ toast(`${v.name}: muut paikat täynnä`); return null; } c.m.push(mid); }
-  else c[role]=mid;
+  c.m=Array.from({length:v.other_seats},(_,k)=>(c.m||[])[k]||null);
+  let idx=-1;
+  if(role==="m"){ idx=c.m.findIndex((m,k)=>!m||m===mid); if(idx<0){ toast(`${v.name}: paikat täynnä`); return null; } }
+  else if(role[0]==="s") idx=+role.slice(1)-1;
+  pl.cars.forEach(x=>plClearCar(x, mid));
+  if(idx>=0) c.m[idx]=mid; else c[role]=mid;
+  const nxt = role==="rj"||role==="c" ? null : c.m.findIndex(m=>!m);
+  if(nxt!=null && nxt>=0) S.plTarget=`c:${i}:s${nxt+1}`;
   return "cars"; }
 
 /* ---------- Ylläpito ---------- */
@@ -1101,7 +1122,7 @@ document.addEventListener("click", async e=>{
     toast(!plYes(p).length?"Kukaan ei ole vielä ilmoittautunut Kyllä":r.left?`${r.left} henkilöä ei mahtunut autoihin`:"Jaettu autoihin"); }
   else if(a==="plManC"){ if(!(PL().vehicles||[]).length){ toast("Ajoneuvoja ei ole määritelty (Ylläpito)"); return; }
     if(PL().cars && !confirm("Korvataanko nykyinen autojako tyhjillä autoilla?")) return;
-    PL().cars=(PL().vehicles||[]).map(v=>({v:v.id,rj:null,c:null,m:[]})); const v0=PL().vehicles[0]; S.plTarget=`c:0:${v0.rj_seat?"rj":v0.c_seat?"c":"m"}`; rePlan(id); await savePlan(id,"cars"); }
+    PL().cars=(PL().vehicles||[]).map(v=>({v:v.id,rj:null,c:null,m:Array(v.other_seats).fill(null)})); const v0=PL().vehicles[0]; S.plTarget=`c:0:${v0.rj_seat?"rj":v0.c_seat?"c":"s1"}`; rePlan(id); await savePlan(id,"cars"); }
   else if(a==="plClear"){ if(!confirm(el.dataset.k==="groups"?"Tyhjennetäänkö ryhmäjako?":"Tyhjennetäänkö autojako?")) return; PL()[el.dataset.k]=null; S.plTarget=""; rePlan(id); await savePlan(id, el.dataset.k); }
   else if(a==="plTgt"){ if(e.target.closest("[data-act=plRm]")) return; S.plTarget=el.dataset.t; rePlan(PL().pid); }
   else if(a==="plAdd"){ if(!S.plTarget){ toast("Valitse ensin ryhmä tai auton paikka"); return; } const k=plPlace(S.plTarget, el.dataset.m); if(!k) return; rePlan(PL().pid); await savePlan(PL().pid,k); }
@@ -1281,7 +1302,7 @@ document.addEventListener("dragleave", e=>{ const pd=e.target.closest&&e.target.
 document.addEventListener("drop", async e=>{ const pd=e.target.closest&&e.target.closest("[data-pdrop]");
   if(pd){ e.preventDefault(); pd.classList.remove("drop"); const mid=e.dataTransfer.getData("text/person"); if(!mid) return; const t=pd.dataset.pdrop;
     if(t==="pool"){ const k=S.plTarget&&S.plTarget.startsWith("c:")?"cars":"groups"; const pl=PL(); if(k==="groups") (pl.groups||[]).forEach((g,j)=>pl.groups[j]=g.filter(m=>m!==mid));
-      else (pl.cars||[]).forEach(c=>{ if(c.rj===mid) c.rj=null; if(c.c===mid) c.c=null; c.m=(c.m||[]).filter(m=>m!==mid); }); rePlan(pl.pid); await savePlan(pl.pid,k); return; }
+      else (pl.cars||[]).forEach(c=>plClearCar(c,mid)); rePlan(pl.pid); await savePlan(pl.pid,k); return; }
     S.plTarget=t; const k=plPlace(t, mid); rePlan(PL().pid); if(k) await savePlan(PL().pid,k); return; }
   const rb=e.target.closest&&e.target.closest("[data-rdrop]");
   if(rb){ e.preventDefault(); rb.classList.remove("drop"); const mid=e.dataTransfer.getData("text/person"); if(!mid) return;
