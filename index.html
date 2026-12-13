@@ -539,6 +539,7 @@ function condText(r){ const a=r.cond_req!=null&&reqById(r.cond_req), ns=(r.cond_
   const parts=[]; if(a) parts.push(`${a.name} on pakollinen`); if(ns.length) parts.push(`${ns.join(" ja ")} ${ns.length>1?"eivät ole":"ei ole"} pakollisia`);
   return parts.length?`Pakollinen vain, kun ${parts.join(" mutta ")}.`:""; }
 /* Suoritukset tulevat uusin ensin: compOf = uusin, compsOf = kaikki */
+const seeAll = () => S.R ? (S.R.see_all ?? can("ryhma")) : false;
 const compOf = (rid, mid) => RQ().completions.find(x=>x.req_id===rid && x.member_id===mid);
 const compsOf = (rid, mid) => RQ().completions.filter(x=>x.req_id===rid && x.member_id===mid);
 const dm = iso => { const d=pd(iso); return `${d.getDate()}.${d.getMonth()+1}.`; };
@@ -593,7 +594,7 @@ function renderSuoritteet(){
   let h=`<div class="chips">${reqYears().map(v=>`<button class="chip ${v===y?"on":""}" data-act="ryear" data-v="${v}">${v}</button>`).join("")}</div>
     <div class="muted" style="margin:-4px 2px 10px">Vuoden ${y} suoritukset ovat pohjana vuoden ${y+1} pätevyyksille.</div>`;
   if(!reqs.length) return `<div class="narrow">${h}<div class="empty">Vuodelle ${y} ei ole vielä suoritteita.${can("paa")?" Lisää ne Ylläpito-välilehdellä.":""}</div></div>`;
-  if(!can("ryhma")){
+  if(!seeAll()){
     const mine=RQ().completions.filter(c=>c.member_id===S.me.id && reqs.some(r=>r.id===c.req_id));
     h += `<div class="group">Omat suoritukset ${y}</div>${mxTable(reqs,[personOf(S.me.id)],false)}
       <div class="muted" style="margin:6px 2px 0">Vihreä = suoritettu (uusin päivä), punainen = puuttuu, harmaa = ei pakollinen sinulle.</div>
@@ -606,7 +607,7 @@ function renderSuoritteet(){
     ${usedQ.map(q=>`<button class="chip ${qf===String(q.id)?"on":""}" data-act="rqual" data-v="${q.id}">${esc(q.name)}</button>`).join("")}</div>`;
   const ppl=RQ().people||[];
   h += `<div class="muted" style="margin:0 2px 6px">Vihreä = suoritettu (uusin päivä, ×2 = useita suorituksia), punainen = puuttuu, harmaa = ei pakollinen. Nimestä aukeaa henkilökortti, jossa näkyvät kaikki suoritukset. ${can("paa")?"Tyhjästä ruudusta voit kirjata suorituksen haluamallesi päivälle.":"Tyhjästä ruudusta voit merkitä suorituksen tälle päivälle."}</div>
-    ${mxTable(shown,ppl,true)}`;
+    ${mxTable(shown,ppl,can("ryhma"))}`;
   if(can("paa")) h += compLogHtml(reqs);
   return h;
 }
@@ -645,7 +646,7 @@ function practiceReqBox(p){
     ${rs.map(r=>{ const here=RQ().completions.filter(x=>x.req_id===r.id&&x.practice_id===p.id); const before=new Set(RQ().completions.filter(x=>x.req_id===r.id&&x.practice_id!==p.id).map(x=>x.member_id)).size;
       return `<div class="rbox" data-rdrop="${r.id}" data-p="${p.id}"><div class="rt">${esc(reqLabel(r))} ${r.year}<span style="flex:1"></span><button class="btn small" data-act="markReq" data-r="${r.id}" data-p="${p.id}">Merkitse</button></div>
         ${here.map(x=>{ const m=ppl.find(q=>q.id===x.member_id); return `<span class="pchip done" data-act="unmark" data-r="${r.id}" data-m="${x.member_id}" data-p="${p.id}" title="Poista tämän kerran merkintä">${esc(m?m.name:"?")} ✕</span>`; }).join("")||`<span class="muted">Ei vielä merkintöjä tältä kerralta.</span>`}
-        ${before?`<div class="muted" style="margin-top:4px">Aiemmin suorittaneita ${before}, puuttuu ${missingCount(r)}.</div>`:`<div class="muted" style="margin-top:4px">Puuttuu ${missingCount(r)}.</div>`}</div>`; }).join("")}
+        ${!seeAll()?"":before?`<div class="muted" style="margin-top:4px">Aiemmin suorittaneita ${before}, puuttuu ${missingCount(r)}.</div>`:`<div class="muted" style="margin-top:4px">Puuttuu ${missingCount(r)}.</div>`}</div>`; }).join("")}
     <div class="muted" style="margin:6px 0 2px">Henkilöt</div><div>${cand.map(m=>`<span class="pchip ${yes.has(m.id)?"yes":""}" draggable="true" data-person="${m.id}">${esc(m.name)}</span>`).join("")}</div>`;
 }
 function openMarkReq(rid, pid){

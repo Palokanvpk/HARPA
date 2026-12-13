@@ -31,27 +31,34 @@ revoke all on public.completions_v1 from anon, authenticated;
 revoke all on all sequences in schema public from anon, authenticated;
 
 -- ---------- Luku ----------
+-- Kaikkien suoritukset näkevät pääkäyttäjät ja ne, joilla on Ryhmänjohtaja-kyky (see_all).
+-- Muut ryhmäkäyttäjät saavat henkilölistan ja harjoituskerroilla merkityt suoritukset,
+-- jotta he voivat merkitä suorituksia harjoituksissa. Jokainen näkee omat suorituksensa.
 create or replace function public.app_reqs(p_token text) returns json
 language plpgsql security definer set search_path = public as $$
-declare m public.members; v_all boolean;
+declare m public.members; v_all boolean; v_ppl boolean;
 begin
-  m := public._me(p_token); v_all := m.role in ('ryhma','paa');
+  m := public._me(p_token);
+  v_all := m.role = 'paa' or exists (select 1 from public.member_quals mq join public.quals q on q.id = mq.qual_id
+                                      where mq.member_id = m.id and q.name = 'Ryhmänjohtaja');
+  v_ppl := v_all or m.role = 'ryhma';
   return json_build_object(
+    'see_all', v_all,
     'quals', coalesce((select json_agg(json_build_object('id', id, 'name', name, 'sort', sort) order by sort, name) from public.quals), '[]'),
     'requirements', coalesce((select json_agg(json_build_object('id', id, 'year', year, 'name', name, 'description', description,
         'qual_id', qual_id, 'sort', sort, 'cond_req', cond_req, 'cond_not', cond_not) order by year, sort, name) from public.requirements), '[]'),
     'card_requirements', coalesce((select json_agg(json_build_object('card_id', card_id, 'req_id', req_id)) from public.card_requirements), '[]'),
     'member_quals', coalesce((select json_agg(json_build_object('member_id', member_id, 'qual_id', qual_id))
-        from public.member_quals where v_all or member_id = m.id), '[]'),
+        from public.member_quals where v_ppl or member_id = m.id), '[]'),
     'exempt', coalesce((select json_agg(json_build_object('member_id', x.id, 'req_id', e))
-        from public.members x cross join lateral unnest(x.exempt_reqs) e where v_all or x.id = m.id), '[]'),
-    'people', case when v_all then coalesce((select json_agg(json_build_object('id', id, 'name', name, 'group_id', group_id) order by name)
+        from public.members x cross join lateral unnest(x.exempt_reqs) e where v_ppl or x.id = m.id), '[]'),
+    'people', case when v_ppl then coalesce((select json_agg(json_build_object('id', id, 'name', name, 'group_id', group_id) order by name)
         from public.members), '[]') else null end,
     'completions', coalesce((select json_agg(json_build_object('id', c.id, 'req_id', c.req_id, 'member_id', c.member_id,
         'practice_id', c.practice_id, 'completed_on', c.completed_on, 'note', c.note, 'marked_by_name', mb.name)
         order by c.completed_on desc, c.id desc)
         from public.completions c left join public.members mb on mb.id = c.marked_by
-        where v_all or c.member_id = m.id), '[]'));
+        where v_all or c.member_id = m.id or (m.role = 'ryhma' and c.practice_id is not null)), '[]'));
 end $$;
 
 -- ---------- Merkintä harjoituskerralla (ryhmäkäyttäjät) ----------
