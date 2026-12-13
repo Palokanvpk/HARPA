@@ -145,14 +145,18 @@ table.adm tr:last-child td{border-bottom:0}
 .su summary{cursor:pointer;color:var(--muted)}
 .su .who{margin:4px 0 0}
 .su .who b{display:inline-block;min-width:52px}
-table.mx{border-collapse:collapse;font-size:13px;background:var(--card);border:1px solid var(--line);border-radius:var(--r)}
-table.mx th,table.mx td{border-bottom:1px solid var(--line);padding:6px 6px;text-align:center;white-space:nowrap}
-table.mx th{font-size:11.5px;color:var(--muted);font-weight:600;vertical-align:bottom;max-width:110px;white-space:normal}
-table.mx td:first-child,table.mx th:first-child{text-align:left;position:sticky;left:0;background:var(--card)}
-table.mx td.ok{color:var(--ok);font-weight:700}
-table.mx td.miss{color:var(--accent)}
-table.mx td.na{color:var(--line)}
-table.mx td.click{cursor:pointer}
+table.mx{border-collapse:collapse;font-size:13px;background:#fff;border:1px solid #c8c8c4}
+table.mx th,table.mx td{border:1px solid #d6d6d2;padding:7px 10px;text-align:center;white-space:nowrap;min-width:78px}
+table.mx thead th{background:#efefeb;font-size:12px;color:#444;font-weight:700;vertical-align:bottom;max-width:120px;white-space:normal}
+table.mx td:first-child,table.mx th:first-child{text-align:left;position:sticky;left:0;background:#f7f7f4;min-width:150px;z-index:1}
+table.mx td.ok{background:#dff3df;color:#1d6b2c;font-weight:700}
+table.mx td.miss{background:#fbe4e2;color:#b3261e;font-weight:700}
+table.mx td.na{background:#ececea;color:#9b9b98}
+table.mx td small{font-weight:600;color:#3d7a48;margin-left:3px}
+table.mx tfoot td{background:#f7f7f4;font-size:12px;color:#555;font-weight:600}
+.nlink{background:none;border:0;padding:0;font:inherit;font-weight:600;color:var(--ink);cursor:pointer;text-decoration:underline;text-decoration-color:#bbb;text-underline-offset:3px}
+.nlink:hover{color:var(--accent)}
+table.mx td.click{cursor:pointer}table.mx td.click{cursor:pointer}
 .rb{display:inline-block;font-size:11.5px;font-weight:600;padding:2px 8px;border-radius:999px;border:1px solid var(--info);color:var(--info);white-space:nowrap}
 .rbox{border:2px dashed var(--line);border-radius:var(--r);padding:10px;margin-bottom:8px;background:var(--card)}
 .rbox.drop{border-color:var(--info);background:color-mix(in srgb,var(--info) 8%,var(--card))}
@@ -371,7 +375,7 @@ function render(){
   const v = S.view==="korit" ? renderKorit() : S.view==="historia" ? renderHistoria() : S.view==="suoritteet" ? renderSuoritteet() : S.view==="admin" && can("paa") ? renderAdmin() : renderHome();
   const roleTxt = (ROLES.find(r=>r[0]===S.me.role)||[])[1];
   $("#main").innerHTML = v + `<div class="foot">Kirjautuneena: ${esc(S.me.name)} · ${esc(roleTxt)}${S.me.group_id?` · ${esc(gName(S.me.group_id))}`:""}<br>
-    <button data-act="password">Vaihda salasana</button>·<button data-act="privacy">Mitä tietoja tallennetaan</button>·<button data-act="logout">Kirjaudu ulos</button></div>`;
+    ${S.R?`<button data-act="person" data-id="${S.me.id}">Oma henkilökortti</button>·`:""}<button data-act="password">Vaihda salasana</button>·<button data-act="privacy">Mitä tietoja tallennetaan</button>·<button data-act="logout">Kirjaudu ulos</button></div>`;
 }
 
 function hkHtml(p, c, actions){
@@ -534,7 +538,48 @@ const hasCond = r => r.cond_req!=null || (r.cond_not||[]).length>0;
 function condText(r){ const a=r.cond_req!=null&&reqById(r.cond_req), ns=(r.cond_not||[]).map(reqById).filter(Boolean).map(x=>x.name);
   const parts=[]; if(a) parts.push(`${a.name} on pakollinen`); if(ns.length) parts.push(`${ns.join(" ja ")} ${ns.length>1?"eivät ole":"ei ole"} pakollisia`);
   return parts.length?`Pakollinen vain, kun ${parts.join(" mutta ")}.`:""; }
+/* Suoritukset tulevat uusin ensin: compOf = uusin, compsOf = kaikki */
 const compOf = (rid, mid) => RQ().completions.find(x=>x.req_id===rid && x.member_id===mid);
+const compsOf = (rid, mid) => RQ().completions.filter(x=>x.req_id===rid && x.member_id===mid);
+const dm = iso => { const d=pd(iso); return `${d.getDate()}.${d.getMonth()+1}.`; };
+function personOf(mid){ return (RQ().people||[]).find(x=>x.id===mid) || (S.me&&S.me.id===mid?{id:S.me.id,name:S.me.name,group_id:S.me.group_id}:null); }
+function mxCell(r, mid, clickable){
+  if(!applies(r,mid)) return `<td class="na" title="Ei pakollinen">·</td>`;
+  const cs=compsOf(r.id,mid), c=cs[0];
+  const tip = c ? `${fmtDY(c.completed_on)}${cs.length>1?` (yhteensä ${cs.length} suoritusta)`:""}${c.marked_by_name?`, kirjasi ${c.marked_by_name}`:""}` : "puuttuu";
+  return `<td class="${c?"ok":"miss"} ${clickable?"click":""}" ${clickable?`data-act="toggleComp" data-r="${r.id}" data-m="${mid}"`:""} title="${esc(tip)}">${c?`✓ ${dm(c.completed_on)}${cs.length>1?`<small>×${cs.length}</small>`:""}`:"–"}</td>`;
+}
+function mxTable(reqs, ppl, clickable){
+  return `<div style="overflow-x:auto"><table class="mx"><thead><tr><th>Nimi</th>${reqs.map(r=>`<th title="${esc(r.description)}">${esc(r.name)}</th>`).join("")}</tr></thead><tbody>
+    ${ppl.map(m=>`<tr><td><button class="nlink" data-act="person" data-id="${m.id}">${esc(m.name)}</button>${m.group_id?` <span class="muted">${esc(gName(m.group_id))}</span>`:""}</td>${reqs.map(r=>mxCell(r,m.id,clickable)).join("")}</tr>`).join("")}
+    </tbody>${ppl.length>1?`<tfoot><tr><td>Suorittaneet</td>${reqs.map(r=>{ const a=ppl.filter(m=>applies(r,m.id)); return `<td>${a.filter(m=>compOf(r.id,m.id)).length}/${a.length}</td>`; }).join("")}</tr></tfoot>`:""}</table></div>`;
+}
+function compRows(list, showPerson){
+  const ppl=RQ().people||[];
+  return `<div style="overflow-x:auto"><table class="adm"><thead><tr><th>Päivä</th>${showPerson?"<th>Henkilö</th>":""}<th>Suorite</th><th>Missä</th><th>Kirjasi</th><th></th></tr></thead><tbody>
+    ${list.map(c=>{ const r=reqById(c.req_id), m=personOf(c.member_id), p=c.practice_id?P(c.practice_id):null;
+      return `<tr><td>${esc(fiDate(c.completed_on))}</td>${showPerson?`<td><button class="nlink" data-act="person" data-id="${c.member_id}">${esc(m?m.name:"?")}</button></td>`:""}<td>${esc(r?`${r.name} ${r.year}`:"?")}</td>
+        <td class="muted">${p?`Harjoituskerta ${esc(fmtD(p.date))}`:"Harjoitusten ulkopuolella"}${c.note?`: ${esc(c.note)}`:""}</td><td class="muted">${esc(c.marked_by_name||"–")}</td>
+        <td style="text-align:right;white-space:nowrap">${can("paa")?`<button class="btn small" data-act="editComp" data-id="${c.id}">Muokkaa</button>`:""}
+        ${can("ryhma")?`<button class="btn small ghost" data-act="rmComp" data-id="${c.id}" data-m="${c.member_id}">Poista</button>`:""}</td></tr>`; }).join("")
+      ||`<tr><td class="muted" colspan="6">Ei suorituksia.</td></tr>`}</tbody></table></div>`;
+}
+function openPerson(mid){
+  const m=personOf(mid); if(!m) return;
+  const y=S.f.ryear ?? defaultReqYear(), reqs=RQ().requirements.filter(r=>r.year===y);
+  const all=RQ().completions.filter(c=>c.member_id===mid);
+  const ex=RQ().requirements.filter(r=>r.year===y && !applies(r,mid)).map(r=>r.name);
+  openSheet(`<h2>Henkilökortti: ${esc(m.name)}</h2>
+    <div class="row1" style="margin-bottom:10px">${m.group_id?gBadge(m.group_id):""} ${kyvytHtml(mid)}</div>
+    <div class="chips">${reqYears().map(v=>`<button class="chip ${v===y?"on":""}" data-act="personYear" data-v="${v}" data-id="${mid}">${v}</button>`).join("")}</div>
+    <h3>Pakolliset suoritteet ${y}</h3>
+    ${reqs.length?mxTable(reqs,[m],false):`<div class="muted">Vuodelle ${y} ei ole suoritteita.</div>`}
+    ${ex.length?`<div class="muted" style="margin-top:6px">Ei pakollisia: ${esc(ex.join(", "))}.</div>`:""}
+    <h3>Kaikki suoritukset (${all.length})</h3>
+    ${can("paa")?`<div class="bar"><button class="btn" data-act="addComp" data-m="${mid}">+ Kirjaa suoritus</button></div>`:""}
+    ${compRows(all,false)}
+    <div class="actions" style="margin-top:12px"><button class="btn" data-act="close">Sulje</button></div>`);
+}
 const reqLabel = r => `${r.name}${r.qual_id?` (${qualName(r.qual_id)})`:""}`;
 const curYear = () => +S.today.slice(0,4);
 function reqYears(){ const ys=new Set(RQ().requirements.map(r=>r.year)); ys.add(curYear()); ys.add(curYear()+1); return [...ys].sort(); }
@@ -549,47 +594,42 @@ function renderSuoritteet(){
     <div class="muted" style="margin:-4px 2px 10px">Vuoden ${y} suoritukset ovat pohjana vuoden ${y+1} pätevyyksille.</div>`;
   if(!reqs.length) return `<div class="narrow">${h}<div class="empty">Vuodelle ${y} ei ole vielä suoritteita.${can("paa")?" Lisää ne Ylläpito-välilehdellä.":""}</div></div>`;
   if(!can("ryhma")){
-    h += `<div class="group">Omat suoritukset</div><div class="plist">${reqs.filter(r=>applies(r,S.me.id)).map(r=>{ const c=compOf(r.id,S.me.id);
-      return `<div class="prow" style="cursor:default"><div class="d">${c?`<span style="color:var(--ok)">✓</span>`:`<span style="color:var(--accent)">–</span>`}</div>
-        <div class="t"><div class="n">${esc(reqLabel(r))}</div>${r.description?`<div class="muted">${esc(r.description)}</div>`:""}</div>
-        <div class="muted">${c?esc(fmtDY(c.completed_on)):"puuttuu"}</div></div>`; }).join("")||`<div class="empty">Ei sinua koskevia suoritteita.</div>`}</div>`;
-    return `<div class="narrow">${h}</div>`;
+    const mine=RQ().completions.filter(c=>c.member_id===S.me.id && reqs.some(r=>r.id===c.req_id));
+    h += `<div class="group">Omat suoritukset ${y}</div>${mxTable(reqs,[personOf(S.me.id)],false)}
+      <div class="muted" style="margin:6px 2px 0">Vihreä = suoritettu (uusin päivä), punainen = puuttuu, harmaa = ei pakollinen sinulle.</div>
+      <div class="group">Kaikki suoritukset ${y} (${mine.length})</div>${compRows(mine,false)}`;
+    return h;
   }
   const qf=S.f.rqual; const shown = reqs.filter(r=>!qf || String(r.qual_id??"kaikki")===qf);
   const usedQ=RQ().quals.filter(q=>reqs.some(r=>r.qual_id===q.id));
   if(usedQ.length) h += `<div class="chips"><button class="chip ${!qf?"on":""}" data-act="rqual" data-v="">Kaikki</button><button class="chip ${qf==="kaikki"?"on":""}" data-act="rqual" data-v="kaikki">Koskee kaikkia</button>
     ${usedQ.map(q=>`<button class="chip ${qf===String(q.id)?"on":""}" data-act="rqual" data-v="${q.id}">${esc(q.name)}</button>`).join("")}</div>`;
-  const ppl=(RQ().people||[]).filter(m=>shown.some(r=>applies(r,m.id)));
-  h += `<div class="plist" style="margin-bottom:12px">${shown.map(r=>{ const tot=ppl.filter(m=>applies(r,m.id)).length, done=ppl.filter(m=>applies(r,m.id)&&compOf(r.id,m.id)).length;
-      return `<div class="prow" style="cursor:default"><div class="d">${done}/${tot}</div><div class="t"><div class="n">${esc(reqLabel(r))}</div>${r.description?`<div class="muted">${esc(r.description)}</div>`:""}</div>
-        <div class="muted">${tot-done?`puuttuu ${tot-done}`:"kaikki tehty"}</div></div>`; }).join("")}</div>`;
-  h += `<div class="muted" style="margin:0 2px 6px">${can("paa")?"Napauta tyhjää ruutua kirjataksesi suorituksen haluamallesi päivälle, tai merkittyä ruutua poistaaksesi sen.":"Napauta ruutua merkitäksesi tai poistaaksesi suorituksen (päivämääräksi tulee tämä päivä)."} Harjoituksen yhteydessä merkitty saa harjoituksen päivän.</div>
-    <div style="overflow-x:auto"><table class="mx"><thead><tr><th>Nimi</th>${shown.map(r=>`<th title="${esc(r.description)}">${esc(r.name)}</th>`).join("")}</tr></thead><tbody>
-    ${ppl.map(m=>`<tr><td>${esc(m.name)}${m.group_id?` <span class="muted">${esc(gName(m.group_id))}</span>`:""}</td>${shown.map(r=>{ if(!applies(r,m.id)) return `<td class="na">·</td>`;
-      const c=compOf(r.id,m.id); return `<td class="click ${c?"ok":"miss"}" data-act="toggleComp" data-r="${r.id}" data-m="${m.id}" title="${c?`${esc(fmtDY(c.completed_on))}${c.marked_by_name?`, merkitsi ${esc(c.marked_by_name)}`:""}`:"puuttuu"}">${c?`✓ ${pd(c.completed_on).getDate()}.${pd(c.completed_on).getMonth()+1}.`:"–"}</td>`; }).join("")}</tr>`).join("")}
-    </tbody></table></div>`;
+  const ppl=RQ().people||[];
+  h += `<div class="muted" style="margin:0 2px 6px">Vihreä = suoritettu (uusin päivä, ×2 = useita suorituksia), punainen = puuttuu, harmaa = ei pakollinen. Nimestä aukeaa henkilökortti, jossa näkyvät kaikki suoritukset. ${can("paa")?"Tyhjästä ruudusta voit kirjata suorituksen haluamallesi päivälle.":"Tyhjästä ruudusta voit merkitä suorituksen tälle päivälle."}</div>
+    ${mxTable(shown,ppl,true)}`;
   if(can("paa")) h += compLogHtml(reqs);
   return h;
 }
 function compLogHtml(reqs){
-  const ids=new Set(reqs.map(r=>r.id)), ppl=RQ().people||[];
-  const rows=RQ().completions.filter(c=>ids.has(c.req_id)).sort((a,b)=>b.completed_on.localeCompare(a.completed_on));
+  const ids=new Set(reqs.map(r=>r.id));
+  const rows=RQ().completions.filter(c=>ids.has(c.req_id));
   return `<div class="group">Kirjatut suoritukset (${rows.length})</div>
     <div class="bar"><button class="btn primary" data-act="addComp">+ Kirjaa suoritus harjoitusten ulkopuolella</button></div>
-    <div style="overflow-x:auto"><table class="adm"><thead><tr><th>Päivä</th><th>Henkilö</th><th>Suorite</th><th>Missä</th><th>Kirjasi</th><th></th></tr></thead><tbody>
-    ${rows.map(c=>{ const r=reqById(c.req_id), m=ppl.find(x=>x.id===c.member_id), p=c.practice_id?P(c.practice_id):null;
-      return `<tr><td>${esc(fiDate(c.completed_on))}</td><td>${esc(m?m.name:"?")}</td><td>${esc(r?r.name:"?")}</td>
-        <td class="muted">${p?`Harjoituskerta ${esc(fmtD(p.date))}`:"Harjoitusten ulkopuolella"}${c.note?`: ${esc(c.note)}`:""}</td><td class="muted">${esc(c.marked_by_name||"–")}</td>
-        <td style="text-align:right;white-space:nowrap"><button class="btn small" data-act="addComp" data-r="${c.req_id}" data-m="${c.member_id}">Muokkaa</button>
-        <button class="btn small ghost" data-act="unmarkComp" data-r="${c.req_id}" data-m="${c.member_id}">Poista</button></td></tr>`; }).join("")
-      ||`<tr><td class="muted" colspan="6">Ei vielä kirjattuja suorituksia.</td></tr>`}</tbody></table></div>`;
+    ${compRows(rows,true)}`;
+}
+function openEditComp(id){
+  const c=RQ().completions.find(x=>x.id===+id); if(!c) return; const r=reqById(c.req_id), m=personOf(c.member_id);
+  openSheet(`<h2>Muokkaa suoritusta</h2><div class="muted" style="margin-bottom:8px">${esc(m?m.name:"?")}: ${esc(r?`${r.name} ${r.year}`:"")}</div>
+    <form class="f" id="compEditForm" data-id="${c.id}" data-m="${c.member_id}"><label>Päivä${dIn("date",c.completed_on,"required")}</label>
+    <label>Lisätieto<input name="note" maxlength="300" value="${esc(c.note||"")}"></label><p class="err" id="compErr"></p>
+    <div class="actions"><button type="button" class="btn ghost" data-act="person" data-id="${c.member_id}">Takaisin</button><button class="btn primary">Tallenna</button></div></form>`);
 }
 function openAddComp(rid, mid){
   const y=S.f.ryear ?? defaultReqYear(), reqs=RQ().requirements.filter(r=>r.year===y), ppl=RQ().people||[];
-  const c=rid&&mid?compOf(+rid,mid):null;
-  const def=c?c.completed_on:(+S.today.slice(0,4)===y?S.today:`${y}-01-01`);
+  const c=null;
+  const def=+S.today.slice(0,4)===y?S.today:`${y}-01-01`;
   openSheet(`<h2>Kirjaa suoritus (${y})</h2><div class="muted" style="margin-bottom:8px">Suoritus, joka on tehty harjoitusten ulkopuolella, esim. kurssilla tai toisen palokunnan harjoituksessa. Päivän pitää olla vuodelta ${y}.</div>
-    <form class="f" id="compForm"><div class="two"><label>Henkilö<select name="m" required><option value="">–</option>${ppl.map(m=>`<option value="${m.id}" ${m.id===mid?"selected":""}>${esc(m.name)}</option>`).join("")}</select></label>
+    <form class="f" id="compForm" data-back="${mid||""}"><div class="two"><label>Henkilö<select name="m" required><option value="">–</option>${ppl.map(m=>`<option value="${m.id}" ${m.id===mid?"selected":""}>${esc(m.name)}</option>`).join("")}</select></label>
     <label>Suorite<select name="r" required>${reqs.map(r=>`<option value="${r.id}" ${r.id===+rid?"selected":""}>${esc(r.name)}</option>`).join("")}</select></label></div>
     <label>Päivä${dIn("date",def,"required")}</label>
     <label>Lisätieto (esim. kurssi tai paikka)<input name="note" maxlength="300" value="${esc(c?c.note||"":"")}"></label>
@@ -602,9 +642,9 @@ function practiceReqBox(p){
   const ppl=RQ().people||[]; const yes=new Set(S.signups.filter(x=>x.card_id===c.id&&x.status==="kylla").map(x=>x.member_id));
   const cand=ppl.filter(m=>rs.some(r=>applies(r,m.id))).sort((a,b)=>(yes.has(b.id)-yes.has(a.id))||a.name.localeCompare(b.name,"fi"));
   return `<h3>Pakolliset suoritteet</h3><div class="muted" style="margin-bottom:6px">Raahaa suorittaneet laatikkoon tai käytä Merkitse-painiketta. Vihreäreunaiset ilmoittautuivat.</div>
-    ${rs.map(r=>{ const here=RQ().completions.filter(x=>x.req_id===r.id&&x.practice_id===p.id); const before=RQ().completions.filter(x=>x.req_id===r.id&&x.practice_id!==p.id).length;
+    ${rs.map(r=>{ const here=RQ().completions.filter(x=>x.req_id===r.id&&x.practice_id===p.id); const before=new Set(RQ().completions.filter(x=>x.req_id===r.id&&x.practice_id!==p.id).map(x=>x.member_id)).size;
       return `<div class="rbox" data-rdrop="${r.id}" data-p="${p.id}"><div class="rt">${esc(reqLabel(r))} ${r.year}<span style="flex:1"></span><button class="btn small" data-act="markReq" data-r="${r.id}" data-p="${p.id}">Merkitse</button></div>
-        ${here.map(x=>{ const m=ppl.find(q=>q.id===x.member_id); return `<span class="pchip done" data-act="unmark" data-r="${r.id}" data-m="${x.member_id}" data-p="${p.id}" title="Poista">${esc(m?m.name:"?")} ✕</span>`; }).join("")||`<span class="muted">Ei vielä merkintöjä tältä kerralta.</span>`}
+        ${here.map(x=>{ const m=ppl.find(q=>q.id===x.member_id); return `<span class="pchip done" data-act="unmark" data-r="${r.id}" data-m="${x.member_id}" data-p="${p.id}" title="Poista tämän kerran merkintä">${esc(m?m.name:"?")} ✕</span>`; }).join("")||`<span class="muted">Ei vielä merkintöjä tältä kerralta.</span>`}
         ${before?`<div class="muted" style="margin-top:4px">Aiemmin suorittaneita ${before}, puuttuu ${missingCount(r)}.</div>`:`<div class="muted" style="margin-top:4px">Puuttuu ${missingCount(r)}.</div>`}</div>`; }).join("")}
     <div class="muted" style="margin:6px 0 2px">Henkilöt</div><div>${cand.map(m=>`<span class="pchip ${yes.has(m.id)?"yes":""}" draggable="true" data-person="${m.id}">${esc(m.name)}</span>`).join("")}</div>`;
 }
@@ -612,9 +652,9 @@ function openMarkReq(rid, pid){
   const r=reqById(rid), p=P(pid); const ppl=(RQ().people||[]).filter(m=>applies(r,m.id));
   const yes=new Set(S.signups.filter(x=>x.card_id===p.card_id&&x.status==="kylla").map(x=>x.member_id));
   ppl.sort((a,b)=>(yes.has(b.id)-yes.has(a.id))||a.name.localeCompare(b.name,"fi"));
-  openSheet(`<h2>${esc(reqLabel(r))}: ${esc(fmtD(p.date))}</h2><div class="muted" style="margin-bottom:8px">Ruksaa tällä kerralla suorittaneet. Harmaana ne, jotka ovat suorittaneet jo muulla kerralla.</div>
-    <form class="f" id="markForm" data-r="${r.id}" data-p="${p.id}">${ppl.map(m=>{ const c=compOf(r.id,m.id); const other=c&&c.practice_id!==p.id;
-      return `<label class="check"><input type="checkbox" name="m" value="${m.id}" ${c&&!other?"checked":""} ${other?"disabled":""}> ${esc(m.name)}${yes.has(m.id)?` <span class="pill pidetty">ilmoittautui</span>`:""}${other?` <span class="muted">${esc(fmtD(c.completed_on))}</span>`:""}</label>`; }).join("")}
+  openSheet(`<h2>${esc(reqLabel(r))}: ${esc(fmtD(p.date))}</h2><div class="muted" style="margin-bottom:8px">Ruksaa tällä kerralla suorittaneet. Aiemmat suoritukset säilyvät henkilön historiassa.</div>
+    <form class="f" id="markForm" data-r="${r.id}" data-p="${p.id}">${ppl.map(m=>{ const cs=compsOf(r.id,m.id), here=cs.some(x=>x.practice_id===p.id), prev=cs.find(x=>x.practice_id!==p.id);
+      return `<label class="check"><input type="checkbox" name="m" value="${m.id}" ${here?"checked":""}> ${esc(m.name)}${yes.has(m.id)?` <span class="pill pidetty">ilmoittautui</span>`:""}${prev?` <span class="muted">aiemmin ${esc(fiDate(prev.completed_on))}</span>`:""}</label>`; }).join("")}
     <div class="actions"><button type="button" class="btn ghost" data-act="openP" data-id="${p.id}">Takaisin</button><button class="btn primary">Tallenna</button></div></form>`);
 }
 
@@ -627,7 +667,7 @@ function renderAdmin(){
   let h = `<div class="group" style="margin-top:4px">Käyttäjät (${S.members.length})</div>
     <div class="bar"><button class="btn primary" data-act="newMember">+ Uusi käyttäjä</button></div>
     <div style="overflow-x:auto"><table class="adm"><thead><tr><th>Nimi</th><th>Tunnus</th><th>Taso</th><th>Ryhmä</th><th>Kyvyt</th><th>Viimeksi</th><th></th></tr></thead><tbody>
-    ${S.members.map(m=>`<tr><td>${esc(m.name)}${m.locked?` <span class="pill warn">lukittu</span>`:""}</td><td>${esc(m.username)}</td><td>${roleName(m.role)}</td>
+    ${S.members.map(m=>`<tr><td>${S.R?`<button class="nlink" data-act="person" data-id="${m.id}">${esc(m.name)}</button>`:esc(m.name)}${m.locked?` <span class="pill warn">lukittu</span>`:""}</td><td>${esc(m.username)}</td><td>${roleName(m.role)}</td>
       <td>${m.group_id?esc(gName(m.group_id)):"–"}</td><td>${kyvytHtml(m.id)}</td><td class="muted">${lastSeen(m.last_seen)}${m.must_change_pw?" · alkusalasana":""}</td>
       <td style="text-align:right;white-space:nowrap"><button class="btn small" data-act="editMember" data-id="${m.id}">Muokkaa</button></td></tr>`).join("")}
     </tbody></table></div>`;
@@ -935,13 +975,17 @@ document.addEventListener("click", async e=>{
   else if(a==="ryear"){ S.f.ryear=+el.dataset.v; render(); }
   else if(a==="rqual"){ S.f.rqual=el.dataset.v; render(); }
   else if(a==="toggleComp"){ const r=reqById(+el.dataset.r), mid=el.dataset.m, c=compOf(r.id,mid); const nm=((RQ().people||[]).find(x=>x.id===mid)||{}).name;
-    if(c){ if(!confirm(`Poistetaanko ${nm}: ${r.name} -suoritus?`)) return; }
+    if(c){ openPerson(mid); return; }
     else { if(can("paa")){ openAddComp(r.id, mid); return; } if(+S.today.slice(0,4)!==r.year){ toast(`Merkitse vuoden ${r.year} suoritus harjoituksen kautta`); return; } if(!confirm(`Merkitäänkö ${nm}: ${r.name} suoritetuksi tänään?`)) return; }
-    try{ await act("app_set_completion",{p_req:r.id,p_member:mid,p_practice:null,p_done:!c}, c?"Suoritus poistettu":"Suoritus merkitty"); }catch(_){} }
+    try{ await act("app_set_completion",{p_req:r.id,p_member:mid,p_practice:null,p_done:true}, "Suoritus merkitty"); }catch(_){} }
   else if(a==="addComp"){ openAddComp(el.dataset.r?+el.dataset.r:null, el.dataset.m||null); }
-  else if(a==="unmarkComp"){ if(!confirm("Poistetaanko suoritus?")) return; try{ await act("app_set_completion",{p_req:+el.dataset.r,p_member:el.dataset.m,p_practice:null,p_done:false},"Suoritus poistettu"); }catch(_){} }
+  else if(a==="person"){ openPerson(id); }
+  else if(a==="personYear"){ S.f.ryear=+el.dataset.v; render(); openPerson(id); }
+  else if(a==="editComp"){ openEditComp(id); }
+  else if(a==="rmComp"){ if(!confirm("Poistetaanko suoritus?")) return; const inSheet=$("#sheetBg").classList.contains("open");
+    try{ await act("app_remove_completion",{p_id:+id},"Suoritus poistettu"); if(inSheet) openPerson(el.dataset.m); }catch(_){} }
   else if(a==="markReq"){ openMarkReq(+el.dataset.r, el.dataset.p); }
-  else if(a==="unmark"){ if(!confirm("Poistetaanko suoritus?")) return; try{ await act("app_set_completion",{p_req:+el.dataset.r,p_member:el.dataset.m,p_practice:null,p_done:false},"Suoritus poistettu"); openPractice(el.dataset.p); }catch(_){} }
+  else if(a==="unmark"){ if(!confirm("Poistetaanko tämän kerran suoritus?")) return; try{ await act("app_set_completion",{p_req:+el.dataset.r,p_member:el.dataset.m,p_practice:el.dataset.p,p_done:false},"Suoritus poistettu"); openPractice(el.dataset.p); }catch(_){} }
   else if(a==="editQual"){ openQual(id); }
   else if(a==="delQual"){ if(!confirm("Poistetaanko kyky? Se poistuu myös kaikilta henkilöiltä.")) return; try{ await act("app_delete_qual",{p_id:+id},"Poistettu"); closeSheet(); }catch(_){} }
   else if(a==="editReq"){ openReq(id); }
@@ -1040,11 +1084,14 @@ document.addEventListener("submit", async e=>{
       toast("Tallennettu"); S.f.ryear=+f.year.value; closeSheet(); await loadAll(); }catch(err){ toast(err.message||"Tallennus epäonnistui"); }
   }
   else if(f.id==="compForm"){
-    try{ await rpc("app_add_completion",{p_req:+f.r.value,p_member:f.m.value,p_date:dV(f.date),p_note:f.note.value}); toast("Suoritus kirjattu"); closeSheet(); await loadAll(); }
+    try{ await rpc("app_add_completion",{p_req:+f.r.value,p_member:f.m.value,p_date:dV(f.date),p_note:f.note.value}); toast("Suoritus kirjattu"); closeSheet(); await loadAll(); if(f.dataset.back) openPerson(f.dataset.back); }
+    catch(err){ $("#compErr").textContent=err.message||"Tallennus epäonnistui"; } }
+  else if(f.id==="compEditForm"){
+    try{ await rpc("app_update_completion",{p_id:+f.dataset.id,p_date:dV(f.date),p_note:f.note.value}); toast("Tallennettu"); await loadAll(); openPerson(f.dataset.m); }
     catch(err){ $("#compErr").textContent=err.message||"Tallennus epäonnistui"; } }
   else if(f.id==="markForm"){
     const rid=+f.dataset.r, pid=f.dataset.p; const want=new Set([...f.querySelectorAll("[name=m]:checked")].map(x=>x.value));
-    const ops=[]; for(const x of f.querySelectorAll("[name=m]:not(:disabled)")){ const c=compOf(rid,x.value); const has=!!(c&&c.practice_id===pid);
+    const ops=[]; for(const x of f.querySelectorAll("[name=m]")){ const has=compsOf(rid,x.value).some(c=>c.practice_id===pid);
       if(want.has(x.value)&&!has) ops.push([x.value,true]); if(!want.has(x.value)&&has) ops.push([x.value,false]); }
     try{ for(const [mid,d] of ops) await rpc("app_set_completion",{p_req:rid,p_member:mid,p_practice:pid,p_done:d}); toast(`Tallennettu (${ops.length} muutosta)`); await loadAll(); openPractice(pid); }
     catch(err){ toast(err.message||"Tallennus epäonnistui"); await loadAll(); }
