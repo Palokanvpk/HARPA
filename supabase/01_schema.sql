@@ -7,7 +7,7 @@ begin;
 
 create extension if not exists pgcrypto with schema extensions;
 
--- Vastuutahot: koulutusryhmät 1–4 (kind = 'ryhma'), sekä esim. Tony ja muut (kind = 'muu')
+-- Vastuutahot: koulutusryhmät 1–4 (kind = 'ryhma'), sekä esim. ylläpitäjä ja muut (kind = 'muu')
 create table if not exists public.groups (
   id              serial primary key,
   name            text not null unique check (char_length(name) between 1 and 40),

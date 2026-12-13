@@ -554,7 +554,7 @@ function mxCell(r, mid, clickable){
   return `<td class="${!req?"na okx":c?"ok":"miss"} ${clickable?"click":""}" ${clickable?`data-act="toggleComp" data-r="${r.id}" data-m="${mid}"`:""} title="${esc(tip)}">${c?`✓ ${dm(c.completed_on)}${cs.length>1?`<small>×${cs.length}</small>`:""}`:"–"}</td>`;
 }
 function mxTable(reqs, ppl, clickable){
-  return `<div style="overflow-x:auto"><table class="mx"><thead><tr><th>Nimi</th>${reqs.map(r=>`<th title="${esc(r.description)}">${esc(r.name)}</th>`).join("")}</tr></thead><tbody>
+  return `<div style="overflow-x:auto"><table class="mx"><thead><tr><th>Nimimerkki</th>${reqs.map(r=>`<th title="${esc(r.description)}">${esc(r.name)}</th>`).join("")}</tr></thead><tbody>
     ${ppl.map(m=>`<tr><td><button class="nlink" data-act="person" data-id="${m.id}">${esc(m.name)}</button>${m.group_id?` <span class="muted">${esc(gName(m.group_id))}</span>`:""}</td>${reqs.map(r=>mxCell(r,m.id,clickable)).join("")}</tr>`).join("")}
     </tbody>${ppl.length>1?`<tfoot><tr><td>Suorittaneet</td>${reqs.map(r=>{ const a=ppl.filter(m=>applies(r,m.id)); return `<td>${a.filter(m=>compOf(r.id,m.id)).length}/${a.length}</td>`; }).join("")}</tr></tfoot>`:""}</table></div>`;
 }
@@ -670,7 +670,7 @@ function renderAdmin(){
   const lastSeen = s => { if(!s) return "ei vielä"; const d=new Date(s); return `${d.getDate()}.${d.getMonth()+1}.${d.getFullYear()}`; };
   let h = `<div class="group" style="margin-top:4px">Käyttäjät (${S.members.length})</div>
     <div class="bar"><button class="btn primary" data-act="newMember">+ Uusi käyttäjä</button></div>
-    <div style="overflow-x:auto"><table class="adm"><thead><tr><th>Nimi</th><th>Tunnus</th><th>Taso</th><th>Ryhmä</th><th>Kyvyt</th><th>Viimeksi</th><th></th></tr></thead><tbody>
+    <div style="overflow-x:auto"><table class="adm"><thead><tr><th>Nimimerkki</th><th>Tunnus</th><th>Taso</th><th>Ryhmä</th><th>Kyvyt</th><th>Viimeksi</th><th></th></tr></thead><tbody>
     ${S.members.map(m=>`<tr><td>${S.R?`<button class="nlink" data-act="person" data-id="${m.id}">${esc(m.name)}</button>`:esc(m.name)}${m.locked?` <span class="pill warn">lukittu</span>`:""}</td><td>${esc(m.username)}</td><td>${roleName(m.role)}</td>
       <td>${m.group_id?esc(gName(m.group_id)):"–"}</td><td>${kyvytHtml(m.id)}</td><td class="muted">${lastSeen(m.last_seen)}${m.must_change_pw?" · alkusalasana":""}</td>
       <td style="text-align:right;white-space:nowrap"><button class="btn small" data-act="editMember" data-id="${m.id}">Muokkaa</button></td></tr>`).join("")}
@@ -841,7 +841,7 @@ function openPassword(force){
 function openMember(id){
   const m = id ? S.members.find(x=>x.id===id) : null;
   openSheet(`<h2>${m?"Muokkaa käyttäjää":"Uusi käyttäjä"}</h2><form class="f" id="memberForm" data-id="${m?m.id:""}">
-    <div class="two"><label>Nimi tai nimimerkki<input name="name" required maxlength="40" value="${esc(m?m.name:"")}"></label>
+    <div class="two"><label>Nimimerkki (ei oikeaa nimeä)<input name="name" required maxlength="40" value="${esc(m?m.name:"")}"></label>
     <label>Käyttäjätunnus<input name="username" required pattern="[a-zA-Z0-9._\\-]{2,30}" autocapitalize="none" spellcheck="false" value="${esc(m?m.username:"")}"></label></div>
     <div class="two"><label>Taso<select name="role">${ROLES.map(([k,l])=>`<option value="${k}" ${(m?m.role:"katselija")===k?"selected":""}>${l}</option>`).join("")}</select></label>
     <label>Koulutusryhmä<select name="group"><option value="">–</option>${trainingGroups().map(g=>`<option value="${g.id}" ${m&&m.group_id===g.id?"selected":""}>${esc(g.name)}</option>`).join("")}</select></label></div>
