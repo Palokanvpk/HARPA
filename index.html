@@ -160,6 +160,7 @@ table.mx tfoot td{background:#f7f7f4;font-size:12px;color:#555;font-weight:600}
 table.mx td.click{cursor:pointer}table.mx td.click{cursor:pointer}
 .rb{display:inline-block;font-size:11.5px;font-weight:600;padding:2px 8px;border-radius:999px;border:1px solid var(--info);color:var(--info);white-space:nowrap}
 .rbox{border:2px dashed var(--line);border-radius:var(--r);padding:10px;margin-bottom:8px;background:var(--card)}
+.rbox.rbox-empty{padding:18px 14px;text-align:center}
 .rbox.drop{border-color:var(--info);background:color-mix(in srgb,var(--info) 8%,var(--card))}
 .rbox .rt{font-weight:600;margin-bottom:6px;display:flex;gap:8px;align-items:center}
 .pchip{display:inline-block;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:4px 10px;margin:3px 3px 0 0;font-size:13px;cursor:grab;user-select:none}
@@ -643,8 +644,12 @@ function openAddComp(rid, mid){
     <div class="actions"><button type="button" class="btn ghost" data-act="close">Peruuta</button><button class="btn primary">Tallenna</button></div></form>`);
 }
 function practiceReqBox(p){
-  const c=p.card_id?C(p.card_id):null; if(!c||p.cancelled||!can("ryhma")) return "";
-  const rs=reqsOfCard(c.id).filter(r=>r.year===+p.date.slice(0,4)); if(!rs.length) return "";
+  if(p.cancelled||!can("ryhma")) return "";
+  const c=p.card_id?C(p.card_id):null;
+  const emptyBox = t => `<h3>Pakolliset suoritteet</h3><div class="rbox rbox-empty"><span class="muted">${t}</span></div>`;
+  if(!c) return emptyBox("Pakolliset suoritteet tulevat harjoituskortilta, kun harjoituskortti on valittu.");
+  const rs=reqsOfCard(c.id).filter(r=>r.year===+p.date.slice(0,4));
+  if(!rs.length) return emptyBox("Tähän harjoitukseen ei ole määritelty pakollisia suoritteita. Voit lisätä ne harjoituskortille kohdasta <b>Muokkaa harjoituskorttia</b>.");
   const ppl=RQ().people||[]; const yes=new Set(S.signups.filter(x=>x.card_id===c.id&&x.status==="kylla").map(x=>x.member_id));
   const cand=ppl.slice().sort((a,b)=>(yes.has(b.id)-yes.has(a.id))||a.name.localeCompare(b.name,"fi"));
   return `<h3>Pakolliset suoritteet</h3><div class="muted" style="margin-bottom:6px">Raahaa suorittaneet laatikkoon tai käytä Merkitse-painiketta. Vihreäreunaiset ilmoittautuivat.</div>
@@ -738,7 +743,6 @@ function openPractice(id){
       <label>Lisätieto<textarea name="note" rows="2">${esc(p.note)}</textarea></label>
       <div class="actions"><button class="btn primary">Tallenna muutokset</button></div></form>`;
     if(p.cancelled) right += `<div class="actions" style="margin-top:10px"><button class="btn" data-act="uncancel" data-id="${p.id}">Kumoa peruutus</button></div>`;
-    if(p.extra || can("paa")) right += `<div class="actions" style="margin-top:10px"><button class="btn ghost" data-act="delP" data-id="${p.id}">Poista harjoituskerta kokonaan</button></div>`;
   }
   openSheet(`<div class="psheet"><div>${left}</div><div class="pcol">${right}</div></div>
     <div class="actions" style="margin-top:12px"><button class="btn" data-act="close">Sulje</button></div>`);
@@ -1005,7 +1009,6 @@ document.addEventListener("click", async e=>{
     if(!confirm(`Vaihdetaanko vuorot?\n${fmtD(x.date)}: ${gName(x.group_id)} → ${gName(y.group_id)}\n${fmtD(y.date)}: ${gName(y.group_id)} → ${gName(x.group_id)}\nHarjoituskortit siirtyvät ryhmien mukana.`)) return;
     try{ await act("app_swap_practices",{p_a:x.id,p_b:y.id},"Vuorot vaihdettu"); openPractice(x.id); }catch(_){} }
   else if(a==="uncancel"){ try{ await act("app_cancel_practice",{p_id:id,p_cancel:false,p_shift:false},"Peruutus kumottu"); openPractice(id); }catch(_){} }
-  else if(a==="delP"){ if(!confirm("Oletko varma, että haluat poistaa harjoituksen kokonaan? Kyseinen harjoituskerta poistetaan kalenterista ja kortti palautetaan koriin.")) return; try{ await act("app_delete_practice",{p_id:id},"Harjoituskerta poistettu"); closeSheet(); }catch(_){} }
   else if(a==="copyC"){ try{ const nid=await act("app_copy_card",{p_id:id},"Harjoituskortti kopioitu"); openCard(nid); }catch(_){} }
   else if(a==="delC"){ if(!confirm("Poistetaanko harjoituskortti?")) return; try{ await act("app_delete_card",{p_id:id},"Harjoituskortti poistettu"); closeSheet(); }catch(_){} }
   else if(a==="password"){ openPassword(false); }
