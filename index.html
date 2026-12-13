@@ -181,6 +181,8 @@ table.mx td.click{cursor:pointer}table.mx td.click{cursor:pointer}
 .seat .sl{position:absolute;top:1px;left:5px;font-size:11px;font-weight:700;color:var(--muted)}
 .seat .pchip{margin:0}.seat.drop{outline:2px dashed var(--info);outline-offset:-2px}
 .seat.rjseat .sl,.seat.cseat .sl{color:var(--ink)}
+.plpeople{position:sticky;bottom:-24px;z-index:2;max-height:42vh;overflow:auto;margin:10px -6px 0;padding:8px 6px 6px;background:var(--bg);border-top:3px solid var(--info);box-shadow:0 -6px 14px rgba(0,0,0,.12);border-radius:10px 10px 0 0}
+.plpeople .rbox{margin-bottom:6px}.plpeople .plhead{margin-top:4px}
 .plx{cursor:pointer;color:var(--muted);padding:0 2px}.plx:hover{color:#c62828}
 .rbox.drop{border-color:var(--info);background:color-mix(in srgb,var(--info) 8%,var(--card))}
 .rbox .rt{font-weight:600;margin-bottom:6px;display:flex;gap:8px;align-items:center}
@@ -744,16 +746,18 @@ function planBoxHtml(p){
     const kind = tgt.startsWith("c:") ? "cars" : tgt.startsWith("g:") ? "groups" : (pl.groups?"groups":"cars");
     const used = plUsed(kind), yes=plYes(p);
     const others = (RQ().people||[]).map(x=>x.id).filter(m=>!yes.includes(m)).sort((a,b)=>plName(a).localeCompare(plName(b),"fi"));
-    h += `<div class="rbox" data-pdrop="pool"><div class="rt">Jakamatta (${kind==="cars"?"autot":"ryhmät"})${tgt?` → ${esc(tgt.startsWith("g:")?"Ryhmä "+(+tgt.split(":")[1]+1):(vehById(pl.cars[+tgt.split(":")[1]].v)||{}).name+" "+(({rj:"ryhmänjohtaja",c:"C-kuljettaja",m:"vapaa paikka"})[tgt.split(":")[2]]||"paikka "+tgt.split(":")[2].slice(1)))}`:" – valitse ensin kohde"}</div>
+    h += `<div class="plpeople"><div class="rbox" data-pdrop="pool"><div class="rt">Jakamatta (${kind==="cars"?"autot":"ryhmät"})${tgt?` → ${esc(tgt.startsWith("g:")?"Ryhmä "+(+tgt.split(":")[1]+1):(vehById(pl.cars[+tgt.split(":")[1]].v)||{}).name+" "+(({rj:"ryhmänjohtaja",c:"C-kuljettaja",m:"vapaa paikka"})[tgt.split(":")[2]]||"paikka "+tgt.split(":")[2].slice(1)))}`:" – valitse ensin kohde"}</div>
       <div class="muted" style="margin:2px 0">Ilmoittautuneet</div>${yes.filter(m=>!used.has(m)).map(m=>`<span data-act="plAdd" data-m="${m}">${plChip(p,m,"")}</span>`).join("")||`<span class="muted">–</span>`}
       <details><summary class="muted">Muut henkilöt</summary>${others.filter(m=>!used.has(m)).map(m=>`<span data-act="plAdd" data-m="${m}">${plChip(p,m,"")}</span>`).join("")}</details></div>`;
   }
   const rs = can("ryhma") ? plReqs(p) : [];
+  const floating = ed && (pl.groups||pl.cars);
   if(rs.length){ const yes=plYes(p);
     h += `<div class="plhead"><b>Pakollinen suorite puuttuu</b></div>${ed&&(pl.groups||pl.cars)?`<div class="muted" style="margin:-2px 0 4px">Klikkaa tai raahaa henkilö valittuun ryhmään tai auton paikalle.</div>`:""}` + rs.map(r=>{ const miss=(RQ().people||[]).map(x=>x.id).filter(m=>applies(r,m)&&!compOf(r.id,m))
         .sort((a,b)=>(yes.includes(b)-yes.includes(a))||plName(a).localeCompare(plName(b),"fi"));
       return `<div class="rbox"><div class="rt">${esc(reqLabel(r))} ${r.year}<span style="flex:1"></span><span class="muted">${miss.filter(m=>yes.includes(m)).length} ilmoittautunutta / ${miss.length}</span></div>${miss.map(m=>ed&&(pl.groups||pl.cars)?`<span data-act="plAdd" data-m="${m}" ${plUsed(tgt.startsWith("c:")?"cars":tgt.startsWith("g:")?"groups":(pl.groups?"groups":"cars")).has(m)?`style="opacity:.45" title="Jo jaettu"`:""}>${plChip(p,m,"")}</span>`:`<span class="pchip ${yes.includes(m)?"yes":""}">${esc(plName(m))}</span>`).join("")||`<span class="muted">Kaikki suorittaneet.</span>`}</div>`; }).join("");
   }
+  if(floating) h += `</div>`;
   if(pl.updated_at && (pl.groups||pl.cars)) h += `<div class="muted" style="margin-top:4px">Päivitetty ${esc(fiDate(String(pl.updated_at).slice(0,10)))}${pl.updated_by_name?` · ${esc(pl.updated_by_name)}`:""}</div>`;
   return h;
 }
@@ -761,7 +765,10 @@ async function loadPlan(pid){
   try{ const r = await rpc("app_plan",{p_practice:pid}); S.plan = {...r, pid}; }catch(e){ S.plan = {pid, vehicles:[], groups:null, cars:null}; }
   const box=$("#planBox"); if(box && box.dataset.p===pid) box.innerHTML = planBoxHtml(P(pid));
 }
-function rePlan(pid){ const box=$("#planBox"); if(box) box.innerHTML = planBoxHtml(P(pid)); }
+function rePlan(pid){ const box=$("#planBox"); if(!box) return;
+  const pp=box.querySelector(".plpeople"), st=pp?pp.scrollTop:0, op=[...box.querySelectorAll("details")].map(d=>d.open);
+  box.innerHTML = planBoxHtml(P(pid));
+  const np=box.querySelector(".plpeople"); if(np) np.scrollTop=st; box.querySelectorAll("details").forEach((d,i)=>{ if(op[i]) d.open=true; }); }
 async function savePlan(pid, kind){ try{ await rpc("app_save_plan",{p_practice:pid,p_kind:kind,p_data:PL()[kind]||null}); }catch(e){ toast(e.message||"Tallennus epäonnistui"); await loadPlan(pid); } }
 function askCount(def){ const v=prompt("Montako ryhmää?", String(def||2)); if(v===null) return 0; const n=parseInt(v,10); if(!(n>=1&&n<=20)){ toast("Anna luku 1–20"); return 0; } return n; }
 /* Automaattinen ryhmäjako: ryhmänjohtajat ensin tasan, sitten suoritteen puuttujat, sitten muut – aina pienimpään ryhmään. */
