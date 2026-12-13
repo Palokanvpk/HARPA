@@ -158,6 +158,9 @@ table.mx td.click{cursor:pointer}
 .rbox.drop{border-color:var(--info);background:color-mix(in srgb,var(--info) 8%,var(--card))}
 .rbox .rt{font-weight:600;margin-bottom:6px;display:flex;gap:8px;align-items:center}
 .pchip{display:inline-block;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:4px 10px;margin:3px 3px 0 0;font-size:13px;cursor:grab;user-select:none}
+.fchip{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line);background:var(--card);border-radius:8px;padding:3px 8px;margin:2px 4px 2px 0;font:inherit;font-size:13px;color:var(--ink);cursor:pointer;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fchip:hover{border-color:var(--accent)}
+.frow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:3px 0}
 .pchip.done{border-color:var(--ok);color:var(--ok);cursor:pointer}
 .pchip.yes{border-color:var(--ok)}
 /* Harjoituskerta taustana, harjoituskortti kelluu päällä */
@@ -279,11 +282,57 @@ async function rpc(fn, args={}){
   if(!r.ok){ const e=new Error((data&&data.message)||"Virhe"); e.code=data&&data.code; throw e; }
   return data;
 }
+/* ---------- Liitetiedostot (palvelinfunktio "liitteet") ---------- */
+const MAX_FILE = 25*1024*1024;
+async function fnCall(body){
+  const r = await fetch(`${APP_CONFIG.SUPABASE_URL}/functions/v1/liitteet`, { method:"POST",
+    headers:{ "apikey":APP_CONFIG.SUPABASE_KEY, "Content-Type":"application/json" }, body: JSON.stringify({ token:S.token, ...body }) });
+  const txt = await r.text(); let data=null; try{ data = txt ? JSON.parse(txt) : null; }catch(_){ data=txt; }
+  if(!r.ok) throw new Error((data&&data.message)||"Liitepalvelu ei vastaa");
+  return data;
+}
+const filesOf = cid => (S.files||[]).filter(f=>f.card_id===cid);
+const fileSize = n => n>=1048576 ? `${(n/1048576).toFixed(1).replace(".",",")} Mt` : `${Math.max(1,Math.round(n/1024))} kt`;
+const fileIcon = f => /pdf/i.test(f.mime)||/\.pdf$/i.test(f.name) ? "📄" : /^image\//.test(f.mime) ? "🖼️" : /^video\//.test(f.mime) ? "🎬" : "📎";
+function fileChips(cid){ return filesOf(cid).map(f=>`<button type="button" class="fchip" data-act="dlFile" data-id="${f.id}" title="${esc(f.name)} (${fileSize(f.size)})">${fileIcon(f)} ${esc(f.name.length>40?f.name.slice(0,37)+"…":f.name)}</button>`).join(" "); }
+async function openFile(id){
+  const f=(S.files||[]).find(x=>x.id===id); const inline = f && (/pdf/i.test(f.mime) || /^image\//.test(f.mime));
+  const w = window.open("", "_blank");
+  try{ const r = await fnCall({ action:"download", id, inline }); if(w) w.location.href = r.url; else location.href = r.url; }
+  catch(e){ if(w) w.close(); toast(e.message||"Lataus epäonnistui"); }
+}
+async function uploadFiles(cid, list){
+  const files=[...list]; if(!files.length) return;
+  const st=$("#fileStatus"); let ok=0;
+  for(const [i,f] of files.entries()){
+    if(f.size>MAX_FILE){ toast(`${f.name} on liian suuri (enintään 25 Mt)`); continue; }
+    if(st) st.textContent = `Lähetetään ${i+1}/${files.length}: ${f.name}…`;
+    try{
+      const r = await fnCall({ action:"upload", card_id:cid, name:f.name, size:f.size, type:f.type||"" });
+      const fd = new FormData(); fd.append("cacheControl","3600"); fd.append("", f);
+      const up = await fetch(r.signedUrl, { method:"PUT", body:fd, headers:{ "x-upsert":"false", "apikey":APP_CONFIG.SUPABASE_KEY } });
+      if(!up.ok) throw new Error(`Lähetys epäonnistui (${up.status})`);
+      await rpc("app_file_done", { p_id:r.id }); ok++;
+    }catch(e){ toast(`${f.name}: ${e.message||"lähetys epäonnistui"}`); }
+  }
+  if(st) st.textContent = "";
+  if(ok) toast(ok===1?"Tiedosto lisätty":`${ok} tiedostoa lisätty`);
+  await loadAll(); openCard(cid);
+}
+function filesBox(c){
+  const fs=filesOf(c.id), edit=can("ryhma");
+  return `<label>Tiedostot</label><div class="card" style="padding:10px 12px">
+    ${fs.map(f=>`<div class="frow"><button type="button" class="fchip" data-act="dlFile" data-id="${f.id}">${fileIcon(f)} ${esc(f.name)}</button>
+      <span class="muted">${fileSize(f.size)} · säilyy ${esc(fiDate(String(f.expires_at).slice(0,10)))} asti</span><span style="flex:1"></span>
+      ${edit?`<button type="button" class="btn small ghost" data-act="rmFile" data-id="${f.id}" data-c="${c.id}">Poista</button>`:""}</div>`).join("")||`<div class="muted">Ei tiedostoja.</div>`}
+    ${edit?`<div class="frow" style="margin-top:8px"><label class="btn small" style="cursor:pointer">+ Lisää tiedostoja<input type="file" multiple data-upload="${c.id}" style="display:none"></label>
+      <span class="muted" id="fileStatus">PDF, kuvat ym., enintään 25 Mt / tiedosto. Tiedostot poistuvat automaattisesti 13 kuukauden kuluttua.</span></div>`:""}</div>`;
+}
 async function loadAll(){
   if(!S.token){ render(); return; }
   try{
-    const [st, su, rq] = await Promise.all([rpc("app_state"), rpc("app_signups").catch(()=>null), rpc("app_reqs").catch(()=>null)]);
-    S.R = rq;
+    const [st, su, rq, fl] = await Promise.all([rpc("app_state"), rpc("app_signups").catch(()=>null), rpc("app_reqs").catch(()=>null), rpc("app_files").catch(()=>null)]);
+    S.R = rq; S.files = fl;
     if(su){ S.signups=su.signups||[]; S.memberCount=su.member_count||0; }
     Object.assign(S, { me:st.me, today:st.today, settings:st.settings, groups:st.groups, seasons:st.seasons, practices:st.practices,
       cards:st.cards, log:st.log, members:st.members, loaded:true, invalid:false });
@@ -334,7 +383,7 @@ function hkHtml(p, c, actions){
     <div class="hk-meta">${meta}${reqsOfCard(c.id).length?" · "+reqBadges(c.id):""}</div>
     ${c.description?`<div class="info" style="color:var(--ink)">${esc(c.description)}</div>`:""}
     <dl class="kv">${c.goals?`<dt>Tavoitteet</dt><dd>${esc(c.goals)}</dd>`:""}${c.equipment?`<dt>Kalusto</dt><dd>${esc(c.equipment)}</dd>`:""}
-      ${linksOf(c).length?`<dt>Liitteet</dt><dd>${linkHtml(c)}</dd>`:""}</dl>
+      ${linksOf(c).length||filesOf(c.id).length?`<dt>Liitteet</dt><dd>${fileChips(c.id)} ${linkHtml(c)}</dd>`:""}</dl>
     ${p?signupBox(p):""}
     ${actions?`<div class="links"><span style="flex:1"></span>${actions}</div>`:""}</div>`;
 }
@@ -426,7 +475,7 @@ function cardHtml(c, opts={}){
     ${reqsOfCard(c.id).length?`<div style="margin:2px 0 4px">${reqBadges(c.id)}</div>`:""}
     ${c.description?`<div class="info">${esc(c.description.length>220?c.description.slice(0,220)+"…":c.description)}</div>`:""}
     ${c.equipment?`<div class="info"><b>Kalusto:</b> ${esc(c.equipment)}</div>`:""}
-    <div class="links">${linkHtml(c)}<span style="flex:1"></span>
+    <div class="links">${fileChips(c.id)} ${linkHtml(c)}<span style="flex:1"></span>
       <button class="btn ghost" data-act="openC" data-id="${c.id}">Avaa</button>
       ${editable&&st==="pidetty"?`<button class="btn" data-act="copyC" data-id="${c.id}">Kopioi uudeksi</button>`:""}
       ${editable&&st!=="pidetty"?`<button class="btn primary" data-act="attachPick" data-id="${c.id}">${p?"Siirrä toiselle viikolle":"Liitä viikolle"}</button>`:""}</div></div>`;
@@ -719,7 +768,8 @@ function openCard(id){
     ${basketSel}
     ${S.R && RQ().requirements.some(r=>r.year>=curYear())?`<label>Tällä kortilla voi suorittaa</label><div>${RQ().requirements.filter(r=>r.year>=curYear()).map(r=>
       `<label class="check"><input type="checkbox" name="req" value="${r.id}" ${c&&reqsOfCard(c.id).some(x=>x.id===r.id)?"checked":""}> ${esc(reqLabel(r))} ${r.year}</label>`).join("")}</div>`:""}
-    <label>Liitteet ja linkit (yksi per rivi, esim. ohje-PDF:n osoite)<textarea name="links" rows="2" placeholder="https://…">${esc(c?c.links:"")}</textarea></label>
+    ${c?filesBox(c):`<div class="muted">Tiedostoja voi lisätä, kun harjoituskortti on tallennettu.</div>`}
+    <label>Linkit (yksi per rivi, esim. video tai Drive-kansio)<textarea name="links" rows="2" placeholder="https://…">${esc(c?c.links:"")}</textarea></label>
     <p class="err" id="cardErr"></p>
     <div class="actions">${delOk?`<button type="button" class="btn ghost" data-act="delC" data-id="${c.id}">Poista kortti</button>`:""}
       ${c&&st==="pidetty"?`<button type="button" class="btn" data-act="copyC" data-id="${c.id}">Kopioi uudeksi</button>`:""}
@@ -871,6 +921,9 @@ document.addEventListener("click", async e=>{
   else if(a==="logAll"){ S.f.logAll=true; render(); }
   else if(a==="openP"){ openPractice(id); }
   else if(a==="openC"){ openCard(id); }
+  else if(a==="dlFile"){ openFile(id); }
+  else if(a==="rmFile"){ const f=(S.files||[]).find(x=>x.id===id); if(!confirm(`Poistetaanko tiedosto ${f?f.name:""}?`)) return;
+    try{ await fnCall({ action:"remove", id }); toast("Tiedosto poistettu"); await loadAll(); openCard(el.dataset.c); }catch(e){ toast(e.message||"Poisto epäonnistui"); } }
   else if(a==="pickCard"){ openPickCard(id); }
   else if(a==="attachPick"){ openAttachPick(id); }
   else if(a==="attach"){ const pid=el.dataset.p; try{ await act("app_attach_card",{p_practice:pid,p_card:el.dataset.c},"Harjoituskortti liitetty"); openPractice(pid); }catch(_){} }
@@ -929,7 +982,8 @@ document.addEventListener("input", e=>{
   if(e.target.id==="cq"){ S.f.q=e.target.value; const pos=e.target.selectionStart; render(); const n=$("#cq"); n.focus(); n.setSelectionRange(pos,pos); }
   if(e.target.id==="hq"){ S.f.hq=e.target.value; const pos=e.target.selectionStart; render(); const n=$("#hq"); n.focus(); n.setSelectionRange(pos,pos); }
 });
-document.addEventListener("change", e=>{ if(e.target.id==="hgroup"){ S.f.hgroup=e.target.value; render(); } });
+document.addEventListener("change", e=>{ if(e.target.id==="hgroup"){ S.f.hgroup=e.target.value; render(); }
+  else if(e.target.dataset && e.target.dataset.upload){ uploadFiles(e.target.dataset.upload, e.target.files); } });
 document.addEventListener("submit", async e=>{
   e.preventDefault(); const f=e.target; if(!checkFiFields(f)) return;
   if(f.id==="loginForm"){
