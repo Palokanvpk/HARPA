@@ -205,7 +205,7 @@ table.mx td.click{cursor:pointer}table.mx td.click{cursor:pointer}
     <button data-view="etusivu" class="on">Etusivu</button>
     <button data-view="korit">Korit</button>
     <button data-view="suoritteet">Suoritteet</button>
-    <button data-view="historia">Historia</button>
+    <button data-view="historia" class="hidden" id="navHist">Historia</button>
     <button data-view="admin" class="hidden" id="navAdmin">Ylläpito</button>
   </nav>
 </header>
@@ -364,6 +364,7 @@ function render(){
   const ok = S.loaded && S.me;
   $("#nav").classList.toggle("hidden", !ok);
   $("#navAdmin").classList.toggle("hidden", !(ok && can("paa")));
+  $("#navHist").classList.toggle("hidden", !(ok && can("paa")));
   document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on", b.dataset.view===S.view));
   const fab=$("#fab");
   fab.classList.toggle("hidden", !(ok && can("ryhma") && (S.view==="korit"||S.view==="etusivu")));
@@ -375,7 +376,7 @@ function render(){
     <button class="btn primary" type="submit">Kirjaudu</button></form><p id="loginMsg" class="err" style="margin:10px 0 0"></p></div>
     <div class="foot"><button data-act="privacy">Mitä tietoja tallennetaan</button></div>`; return; }
   if(!S.loaded){ $("#main").innerHTML = `<div class="empty">Ladataan…</div>`; return; }
-  const v = S.view==="korit" ? renderKorit() : S.view==="historia" ? renderHistoria() : S.view==="suoritteet" ? renderSuoritteet() : S.view==="admin" && can("paa") ? renderAdmin() : renderHome();
+  const v = S.view==="korit" ? renderKorit() : S.view==="historia" && can("paa") ? renderHistoria() : S.view==="suoritteet" ? renderSuoritteet() : S.view==="admin" && can("paa") ? renderAdmin() : renderHome();
   const roleTxt = ((ROLES.find(r=>r[0]===S.me.role)||[])[1]||"Käyttäjä") + (S.me.role!=="paa"&&isRJ(S.me.id)?" · Ryhmänjohtaja":"");
   $("#main").innerHTML = v + `<div class="foot">Kirjautuneena: ${esc(S.me.name)} · ${esc(roleTxt)}${S.me.group_id?` · ${esc(gName(S.me.group_id))}`:""}<br>
     ${S.R?`<button data-act="person" data-id="${S.me.id}">Oma henkilökortti</button>·`:""}<button data-act="password">Vaihda salasana</button>·<button data-act="privacy">Mitä tietoja tallennetaan</button>·<button data-act="logout">Kirjaudu ulos</button></div>`;
