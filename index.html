@@ -372,6 +372,7 @@ async function loadAll(){
   try{
     const [st, su, rq, fl, vh] = await Promise.all([rpc("app_state"), rpc("app_signups").catch(()=>null), rpc("app_reqs").catch(()=>null), rpc("app_files").catch(()=>null),
       rpc("app_plan",{p_practice:null}).catch(()=>null)]);
+    if(!st || typeof st!=="object" || !st.me) throw new Error("Palvelimen vastaus oli vajaa");
     S.R = rq; S.files = fl; S.veh = vh ? vh.vehicles : [];
     if(su){ S.signups=su.signups||[]; S.memberCount=su.member_count||0; }
     Object.assign(S, { me:st.me, today:st.today, settings:st.settings, groups:st.groups, seasons:st.seasons, practices:st.practices,
@@ -381,9 +382,12 @@ async function loadAll(){
     if(!S.f.month) S.f.month = (nextPractice()||{date:S.today}).date.slice(0,7);
   }catch(e){
     if(e.code==="28000"){ S.invalid=true; store(TOKEN_KEY,null); S.token=null; S.loaded=false; }
-    else $("#status").textContent="ei yhteyttä";
+    else { S.retries=(S.retries||0)+1; const msg=String(e&&e.message||e).slice(0,80);
+      $("#status").innerHTML=`ei yhteyttä <a href="#" data-act="retry" title="${esc(msg)}">yritä uudelleen</a>`;
+      if(S.retries<=3) setTimeout(()=>{ if(!S.loaded) loadAll(); }, 3000*S.retries); }
     console.error(e);
   }
+  if(S.loaded) S.retries=0;
   render();
   if(S.me && S.me.must_change_pw && !$("#sheetBg").classList.contains("open")) openPassword(true);
 }
@@ -1131,6 +1135,7 @@ document.addEventListener("click", async e=>{
   const el = e.target.closest("[data-act]"); if(!el) return;
   const a = el.dataset.act, id = el.dataset.id;
   if(a==="close"){ closeSheet(); }
+  else if(a==="retry"){ e.preventDefault(); S.retries=0; $("#status").textContent="yhdistetään…"; loadAll(); }
   else if(a==="plAutoG"){ const p=P(id); const n=askCount((PL().groups||[]).length||2); if(!n) return;
     if(!plYes(p).length) toast("Kukaan ei ole vielä ilmoittautunut Kyllä – ryhmät luotiin tyhjinä");
     PL().groups=autoGroups(p,n); S.plTarget=""; rePlan(id); await savePlan(id,"groups"); }
