@@ -732,9 +732,9 @@ function planBoxHtml(p){
   }
   const rs = can("ryhma") ? plReqs(p) : [];
   if(rs.length){ const yes=plYes(p);
-    h += `<div class="plhead"><b>Pakollinen suorite puuttuu</b></div>` + rs.map(r=>{ const miss=(RQ().people||[]).map(x=>x.id).filter(m=>applies(r,m)&&!compOf(r.id,m))
+    h += `<div class="plhead"><b>Pakollinen suorite puuttuu</b></div>${ed&&(pl.groups||pl.cars)?`<div class="muted" style="margin:-2px 0 4px">Klikkaa tai raahaa henkilö valittuun ryhmään tai auton paikalle.</div>`:""}` + rs.map(r=>{ const miss=(RQ().people||[]).map(x=>x.id).filter(m=>applies(r,m)&&!compOf(r.id,m))
         .sort((a,b)=>(yes.includes(b)-yes.includes(a))||plName(a).localeCompare(plName(b),"fi"));
-      return `<div class="rbox"><div class="rt">${esc(reqLabel(r))} ${r.year}<span style="flex:1"></span><span class="muted">${miss.filter(m=>yes.includes(m)).length} ilmoittautunutta / ${miss.length}</span></div>${miss.map(m=>`<span class="pchip ${yes.includes(m)?"yes":""}">${esc(plName(m))}</span>`).join("")||`<span class="muted">Kaikki suorittaneet.</span>`}</div>`; }).join("");
+      return `<div class="rbox"><div class="rt">${esc(reqLabel(r))} ${r.year}<span style="flex:1"></span><span class="muted">${miss.filter(m=>yes.includes(m)).length} ilmoittautunutta / ${miss.length}</span></div>${miss.map(m=>ed&&(pl.groups||pl.cars)?`<span data-act="plAdd" data-m="${m}" ${plUsed(tgt.startsWith("c:")?"cars":tgt.startsWith("g:")?"groups":(pl.groups?"groups":"cars")).has(m)?`style="opacity:.45" title="Jo jaettu"`:""}>${plChip(p,m,"")}</span>`:`<span class="pchip ${yes.includes(m)?"yes":""}">${esc(plName(m))}</span>`).join("")||`<span class="muted">Kaikki suorittaneet.</span>`}</div>`; }).join("");
   }
   if(pl.updated_at && (pl.groups||pl.cars)) h += `<div class="muted" style="margin-top:4px">Päivitetty ${esc(fiDate(String(pl.updated_at).slice(0,10)))}${pl.updated_by_name?` · ${esc(pl.updated_by_name)}`:""}</div>`;
   return h;
