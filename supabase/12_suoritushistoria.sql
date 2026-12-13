@@ -13,12 +13,14 @@ alter table public.completions_v1 rename constraint completions_pkey to completi
 create table public.completions (
   id            bigserial constraint completions_id_pkey primary key,
   req_id        int not null references public.requirements(id),
-  member_id     uuid not null references public.members(id) on delete cascade,
-  practice_id   uuid references public.practices(id) on delete set null,
+  member_id     uuid not null,                 -- ei viiteavainta (henkilön poisto ei esty)
+  practice_id   uuid,                          -- ei viiteavainta (kerran poisto ei esty)
   completed_on  date not null,
   note          text not null default '',
-  marked_by     uuid references public.members(id) on delete set null,
-  marked_at     timestamptz not null default now()
+  marked_by     uuid,
+  marked_at     timestamptz not null default now(),
+  removed_at    timestamptz,                   -- poistettu suoritus (ei näy)
+  removed_by    uuid
 );
 create index completions_req_member on public.completions (req_id, member_id, completed_on desc);
 create index completions_practice on public.completions (practice_id);
@@ -58,7 +60,7 @@ begin
         'practice_id', c.practice_id, 'completed_on', c.completed_on, 'note', c.note, 'marked_by_name', mb.name)
         order by c.completed_on desc, c.id desc)
         from public.completions c left join public.members mb on mb.id = c.marked_by
-        where v_all or c.member_id = m.id or (m.role = 'ryhma' and c.practice_id is not null)), '[]'));
+        where c.removed_at is null and (v_all or c.member_id = m.id or (m.role = 'ryhma' and c.practice_id is not null))), '[]'));
 end $$;
 
 -- ---------- Merkintä harjoituskerralla (ryhmäkäyttäjät) ----------
@@ -76,15 +78,15 @@ begin
   if p_done then
     v_date := coalesce((select date from public.practices where id = p_practice), public._today());
     if extract(year from v_date) <> r.year then raise exception 'Suorite % kuuluu vuoteen %', r.name, r.year; end if;
-    if exists (select 1 from public.completions where req_id = p_req and member_id = p_member
+    if exists (select 1 from public.completions where req_id = p_req and member_id = p_member and removed_at is null
                and (practice_id = p_practice or (p_practice is null and practice_id is null and completed_on = v_date))) then return; end if;
     insert into public.completions (req_id, member_id, practice_id, completed_on, marked_by) values (p_req, p_member, p_practice, v_date, m.id);
     perform public._log(m, 'Suoritus merkitty', r.name || ' ' || r.year || ': ' || v_name || ' (' || to_char(v_date,'DD.MM.YYYY') || ')');
   else
-    select id into v_id from public.completions where req_id = p_req and member_id = p_member
+    select id into v_id from public.completions where req_id = p_req and member_id = p_member and removed_at is null
       and (p_practice is null or practice_id = p_practice) order by completed_on desc, id desc limit 1;
     if v_id is null then return; end if;
-    delete from public.completions where id = v_id;
+    update public.completions set removed_at = now(), removed_by = m.id where id = v_id;
     perform public._log(m, 'Suoritus poistettu', r.name || ' ' || r.year || ': ' || v_name);
   end if;
 end $$;
@@ -101,7 +103,7 @@ begin
   if v_name is null then raise exception 'Henkilöä ei löydy'; end if;
   if p_date is null then raise exception 'Anna päivä'; end if;
   if extract(year from p_date) <> r.year then raise exception 'Suorite % kuuluu vuoteen %', r.name, r.year; end if;
-  if exists (select 1 from public.completions where req_id = p_req and member_id = p_member and completed_on = p_date) then
+  if exists (select 1 from public.completions where req_id = p_req and member_id = p_member and completed_on = p_date and removed_at is null) then
     raise exception 'Henkilöllä on jo tämän suoritteen suoritus päivälle %', to_char(p_date,'DD.MM.YYYY'); end if;
   insert into public.completions (req_id, member_id, practice_id, completed_on, note, marked_by)
   values (p_req, p_member, null, p_date, v_note, m.id);
@@ -115,7 +117,7 @@ language plpgsql security definer set search_path = public as $$
 declare m public.members; c public.completions; r public.requirements;
 begin
   m := public._me(p_token); perform public._need(m, 'paa');
-  select * into c from public.completions where id = p_id;
+  select * into c from public.completions where id = p_id and removed_at is null;
   if c.id is null then raise exception 'Suoritusta ei löydy'; end if;
   select * into r from public.requirements where id = c.req_id;
   if p_date is null or extract(year from p_date) <> r.year then raise exception 'Päivän pitää olla vuodelta %', r.year; end if;
@@ -131,10 +133,10 @@ language plpgsql security definer set search_path = public as $$
 declare m public.members; c public.completions; r public.requirements;
 begin
   m := public._me(p_token); perform public._need(m, 'ryhma');
-  select * into c from public.completions where id = p_id;
+  select * into c from public.completions where id = p_id and removed_at is null;
   if c.id is null then return; end if;
   select * into r from public.requirements where id = c.req_id;
-  delete from public.completions where id = p_id;
+  update public.completions set removed_at = now(), removed_by = m.id where id = p_id;
   perform public._log(m, 'Suoritus poistettu', r.name || ' ' || r.year || ': ' || (select name from public.members where id = c.member_id)
     || ' (' || to_char(c.completed_on,'DD.MM.YYYY') || ')');
 end $$;

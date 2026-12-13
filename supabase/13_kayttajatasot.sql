@@ -87,7 +87,7 @@ begin
         'practice_id', c.practice_id, 'completed_on', c.completed_on, 'note', c.note, 'marked_by_name', mb.name)
         order by c.completed_on desc, c.id desc)
         from public.completions c left join public.members mb on mb.id = c.marked_by
-        where v_all or c.member_id = m.id), '[]'));
+        where c.removed_at is null and (v_all or c.member_id = m.id)), '[]'));
 end $$;
 
 
