@@ -166,6 +166,9 @@ table.mx td.click{cursor:pointer}table.mx td.click{cursor:pointer}
 .sheet h3.sec{font-size:18px;font-weight:800;margin:22px 0 8px;padding-top:14px;border-top:3px solid var(--line);display:flex;align-items:center;gap:8px}
 .sheet h3.sec::before{content:"";width:5px;height:20px;border-radius:3px;background:var(--accent)}
 .plbtns{display:flex;flex-wrap:wrap;gap:6px}
+.plveh{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px}
+.vtog{font:inherit;font-size:13px;font-weight:700;padding:4px 12px;border-radius:999px;border:2px solid var(--line);background:var(--card);color:var(--muted);cursor:pointer}
+.vtog.on{border-color:var(--ink);color:var(--ink);background:color-mix(in srgb,var(--accent) 12%,var(--card))}
 .plhead{display:flex;align-items:center;margin:10px 0 4px}
 .plgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px}
 .plbox{margin-bottom:0;cursor:pointer}.plseat{padding:3px 4px;border-radius:6px;margin-top:2px;cursor:pointer}
@@ -729,6 +732,7 @@ function planBoxHtml(p){
   let h = `<h3 class="sec">Harjoituksen suunnittelu</h3>`;
   if(ed) h += `<div class="plbtns"><button class="btn small" data-act="plAutoG" data-id="${p.id}">Jaa ryhmiin automaattisesti</button><button class="btn small" data-act="plManG" data-id="${p.id}">Jaa ryhmiin manuaalisesti</button>
     <button class="btn small" data-act="plAutoC" data-id="${p.id}">Jaa autoihin automaattisesti</button><button class="btn small" data-act="plManC" data-id="${p.id}">Jaa autoihin manuaalisesti</button></div>
+    ${(pl.vehicles||[]).length?`<div class="plveh"><span class="muted">Käytössä olevat autot:</span>${(()=>{ const sel=plSelVeh().map(v=>v.id); return pl.vehicles.map(v=>`<button class="vtog ${sel.includes(v.id)?"on":""}" data-act="plVeh" data-v="${v.id}" data-id="${p.id}" aria-pressed="${sel.includes(v.id)}">${sel.includes(v.id)?"✓ ":""}${esc(v.name)}</button>`).join(""); })()}</div>`:""}
     <div class="muted" style="margin:4px 0 6px">Jako tehdään Kyllä-ilmoittautuneista. ★ = ryhmänjohtaja, C = C-kortti, <span style="color:#c62828">●</span> = pakollinen suorite puuttuu.${pl.groups||pl.cars?" Valitse kohde ja klikkaa henkilöä tai raahaa henkilö paikalleen.":""}</div>`;
   const tgt = S.plTarget||"";
   if(pl.groups){
@@ -797,15 +801,24 @@ function autoGroups(p, n){
 }
 /* Automaattinen autojako: ryhmänjohtajan paikalle RJ (mieluiten ilman C-korttia), C-kuljettajaksi C-kortillinen, muut tasaisesti vapaille paikoille. */
 function autoCars(p){
-  const vs=PL().vehicles||[]; let pool=plYes(p).slice();
+  const vs=plSelVeh(); let pool=plYes(p).slice();
   const take=f=>{ const i=pool.findIndex(f); return i<0?null:pool.splice(i,1)[0]; };
-  const cars=vs.map(v=>({v:v.id, rj:null, c:null, m:Array(v.other_seats).fill(null)}));
-  cars.forEach((c,i)=>{ const v=vs[i]; if(v.c_seat) c.c = take(m=>hasC(m)&&!plRJ(m)) || take(hasC); });
-  cars.forEach((c,i)=>{ const v=vs[i]; if(v.rj_seat) c.rj = take(m=>plRJ(m)&&!hasC(m)) || take(plRJ); });
-  let moved=true; while(pool.length && moved){ moved=false;
-    for(let i=0;i<cars.length && pool.length;i++){ const k=cars[i].m.indexOf(null); if(k>=0){ cars[i].m[k]=pool.shift(); moved=true; } } }
+  /* Kortittomat ja ei-ryhmänjohtajat ensin takapenkeille, jotta myöhemmille autoille jää RJ:t ja C-kuljettajat. */
+  const plain=m=>!plRJ(m)&&!hasC(m);
+  const cars=vs.map(v=>{ const c={v:v.id, rj:null, c:null, m:Array(v.other_seats).fill(null)};
+    if(!pool.length) return c;
+    if(v.rj_seat) c.rj = take(m=>plRJ(m)&&!hasC(m)) || take(plRJ);
+    if(v.c_seat) c.c = take(m=>hasC(m)&&!plRJ(m)) || take(hasC);
+    for(let k=0;k<c.m.length && pool.length;k++) c.m[k] = take(plain) || take(m=>!plRJ(m)) || pool.shift();
+    if(v.rj_seat && !c.rj) c.rj = take(()=>true);
+    if(v.c_seat && !c.c) c.c = take(()=>true);
+    return c; });
   return {cars, left:pool.length};
 }
+/* Käyttöön valitut autot ajoneuvojen järjestyksessä */
+function plSelVeh(){ const pl=PL(), vs=pl.vehicles||[];
+  if(!pl.useVeh) pl.useVeh = pl.cars ? pl.cars.map(c=>c.v) : vs.map(v=>v.id);
+  return vs.filter(v=>pl.useVeh.includes(v.id)); }
 const plClearCar = (c, mid) => { if(c.rj===mid) c.rj=null; if(c.c===mid) c.c=null; c.m=(c.m||[]).map(m=>m===mid?null:m); };
 function plRemove(spec, mid){ const pl=PL(), [k,i]=spec.split(":");
   if(k==="g") pl.groups[+i]=pl.groups[+i].filter(m=>m!==mid); else plClearCar(pl.cars[+i], mid);
@@ -1143,12 +1156,27 @@ document.addEventListener("click", async e=>{
     if(PL().groups && PL().groups.some(g=>g.length) && !confirm("Korvataanko nykyinen ryhmäjako tyhjillä ryhmillä?")) return;
     PL().groups=Array.from({length:n},()=>[]); S.plTarget="g:0"; rePlan(id); await savePlan(id,"groups"); }
   else if(a==="plAutoC"){ const p=P(id); if(!(PL().vehicles||[]).length){ toast("Ajoneuvoja ei ole määritelty (Ylläpito)"); return; }
+    if(!plSelVeh().length){ toast("Valitse ensin käytössä olevat autot"); return; }
     if(PL().cars && !confirm("Korvataanko nykyinen autojako?")) return;
     const r=autoCars(p); PL().cars=r.cars; S.plTarget=""; rePlan(id); await savePlan(id,"cars");
     toast(!plYes(p).length?"Kukaan ei ole vielä ilmoittautunut Kyllä":r.left?`${r.left} henkilöä ei mahtunut autoihin`:"Jaettu autoihin"); }
   else if(a==="plManC"){ if(!(PL().vehicles||[]).length){ toast("Ajoneuvoja ei ole määritelty (Ylläpito)"); return; }
     if(PL().cars && !confirm("Korvataanko nykyinen autojako tyhjillä autoilla?")) return;
-    PL().cars=(PL().vehicles||[]).map(v=>({v:v.id,rj:null,c:null,m:Array(v.other_seats).fill(null)})); const v0=PL().vehicles[0]; S.plTarget=`c:0:${v0.rj_seat?"rj":v0.c_seat?"c":"s1"}`; rePlan(id); await savePlan(id,"cars"); }
+    const vs=plSelVeh(); if(!vs.length){ toast("Valitse ensin käytössä olevat autot"); return; }
+    PL().cars=vs.map(v=>({v:v.id,rj:null,c:null,m:Array(v.other_seats).fill(null)})); const v0=vs[0]; S.plTarget=`c:0:${v0.rj_seat?"rj":v0.c_seat?"c":"s1"}`; rePlan(id); await savePlan(id,"cars"); }
+  else if(a==="plVeh"){ const pl=PL(), vid=+el.dataset.v; plSelVeh();
+    if(pl.useVeh.includes(vid)){
+      const ci=(pl.cars||[]).findIndex(c=>c.v===vid), c=ci>=0?pl.cars[ci]:null;
+      if(c && (c.rj||c.c||(c.m||[]).some(Boolean)) && !confirm(`Poistetaanko ${(vehById(vid)||{}).name} autojaosta? Sen henkilöt palaavat jakamattomiin.`)) return;
+      pl.useVeh=pl.useVeh.filter(x=>x!==vid);
+      if(c){ pl.cars.splice(ci,1); if(!pl.cars.length) pl.cars=null; S.plTarget=""; rePlan(id); await savePlan(id,"cars"); return; }
+    } else {
+      pl.useVeh.push(vid);
+      if(pl.cars){ const v=vehById(vid), order=(pl.vehicles||[]).map(x=>x.id);
+        pl.cars.push({v:vid,rj:null,c:null,m:Array(v.other_seats).fill(null)}); pl.cars.sort((a,b)=>order.indexOf(a.v)-order.indexOf(b.v));
+        S.plTarget=""; rePlan(id); await savePlan(id,"cars"); return; }
+    }
+    rePlan(id); }
   else if(a==="plClear"){ if(!confirm(el.dataset.k==="groups"?"Tyhjennetäänkö ryhmäjako?":"Tyhjennetäänkö autojako?")) return; PL()[el.dataset.k]=null; S.plTarget=""; rePlan(id); await savePlan(id, el.dataset.k); }
   else if(a==="plTgt"){ if(e.target.closest("[data-act=plRm]")) return; S.plTarget=el.dataset.t; rePlan(PL().pid); }
   else if(a==="plAdd"){ if(!S.plTarget){ toast("Valitse ensin ryhmä tai auton paikka"); return; } const k=plPlace(S.plTarget, el.dataset.m); if(!k) return; rePlan(PL().pid); await savePlan(PL().pid,k); }
