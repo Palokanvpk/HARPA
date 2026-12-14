@@ -611,7 +611,7 @@ function compRows(list, showPerson){
       ||`<tr><td class="muted" colspan="6">Ei suorituksia.</td></tr>`}</tbody></table></div>`;
 }
 function openPerson(mid){
-  const m=personOf(mid); if(!m) return;
+  const m=personOf(mid); if(!m) return; S.sheetNext={t:"m",id:mid};
   const y=S.f.ryear ?? defaultReqYear(), reqs=RQ().requirements.filter(r=>r.year===y);
   const all=RQ().completions.filter(c=>c.member_id===mid);
   const ex=RQ().requirements.filter(r=>r.year===y && !applies(r,mid)).map(r=>r.name);
@@ -907,12 +907,21 @@ function renderAdmin(){
 }
 
 /* ---------- arkit ---------- */
-function openSheet(html){ $("#sheet").innerHTML=html; $("#sheetBg").classList.add("open"); }
-function closeSheet(){ if($("#sheet").dataset.lock) return; $("#sheetBg").classList.remove("open"); }
+/* Arkkipino: kun harjoituskerralta, kortilta tai henkilöltä avataan toinen näkymä, sulkeminen palaa edelliseen. */
+const sameSheet=(a,b)=>a&&b&&a.t===b.t&&a.id===b.id;
+function openSheet(html){
+  const nxt=S.sheetNext||null; S.sheetNext=null;
+  if($("#sheetBg").classList.contains("open") && S.sheetCur && !sameSheet(S.sheetCur,nxt)){
+    S.sheetStack=(S.sheetStack||[]).filter(x=>!sameSheet(x,S.sheetCur)&&!sameSheet(x,nxt)); S.sheetStack.push(S.sheetCur); }
+  S.sheetCur=nxt; $("#sheet").innerHTML=html; $("#sheetBg").classList.add("open"); }
+function closeSheet(all){ if($("#sheet").dataset.lock) return; $("#sheetBg").classList.remove("open"); S.sheetCur=null;
+  const st=S.sheetStack||[]; if(all){ S.sheetStack=[]; return; }
+  while(st.length){ const b=st.pop(), f={p:openPractice,c:openCard,m:openPerson}[b.t];
+    if((b.t==="p"&&!P(b.id))||(b.t==="c"&&!C(b.id))) continue; f(b.id); return; } }
 const groupOptions = (sel, withNone) => (withNone?`<option value="">–</option>`:"") + S.groups.map(g=>`<option value="${g.id}" ${sel===g.id?"selected":""}>${esc(g.name)}</option>`).join("");
 
 function openPractice(id){
-  const p=P(id); if(!p) return; const c=p.card_id?C(p.card_id):null;
+  const p=P(id); if(!p) return; S.sheetNext={t:"p",id}; const c=p.card_id?C(p.card_id):null;
   const edit = can("ryhma") && (p.date>=S.today || can("paa"));
   const cardActs = edit&&!p.cancelled&&c ? `<button class="btn small" data-act="openC" data-id="${c.id}">Muokkaa harjoituskorttia</button><button class="btn small" data-act="detach" data-id="${p.id}">Irrota</button><button class="btn small primary" data-act="pickCard" data-id="${p.id}">Vaihda harjoituskortti</button>`
     : c && can("ryhma") ? `<button class="btn small" data-act="openC" data-id="${c.id}">Avaa harjoituskortti</button>` : "";
@@ -986,6 +995,7 @@ function pickRow(p,cid){ const c=p.card_id?C(p.card_id):null;
     <div class="t"><div class="n ${c?"":"none"}">${c?"Korvaa: "+esc(c.title):"Vapaa"}</div></div><div>${gBadge(p.group_id)}</div></div>`; }
 
 function openCard(id){
+  S.sheetNext = id ? {t:"c",id} : null;
   const c = id ? C(id) : null; const st = c ? cardState(c) : "kalenteroimatta"; const p = c ? practiceOf(c.id) : null;
   const canEdit = can("ryhma");
   if(c && !canEdit){
@@ -1303,9 +1313,9 @@ document.addEventListener("submit", async e=>{
         p_equipment:f.equipment.value,p_duration:f.duration.value===""?null:+f.duration.value,p_start:tV(f.start)||null,p_links:f.links.value,p_basket:basket});
       if(f.location && f.location.value.trim()!==((c&&c.location)||"")) await rpc("app_set_card_location",{p_card:id,p_location:f.location.value});
       if(f.querySelector("[name=req]")) await rpc("app_set_card_reqs",{p_card:id,p_reqs:[...f.querySelectorAll("[name=req]:checked")].map(x=>+x.value)});
-      toast("Harjoituskortti tallennettu"); closeSheet();
+      toast("Harjoituskortti tallennettu");
       if(!c){ S.view="korit"; S.f.basket = basket==null?"avoin":basket; S.f.state="kalenteroimatta"; }
-      await loadAll();
+      await loadAll(); closeSheet();
     }catch(err){ $("#cardErr").textContent=err.message||"Tallennus epäonnistui"; }
   }
   else if(f.id==="memberForm"){
