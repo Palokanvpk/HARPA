@@ -454,14 +454,13 @@ function heroHtml(p){
 const SU = [["kylla","Kyllä"],["ehka","Ehkä"],["ei","Ei"]];
 function signupBox(p){
   if(!p || p.cancelled) return "";
-  if(!p.card_id) return `<div class="su muted">Ilmoittautuminen aukeaa, kun harjoituskerralle on valittu harjoituskortti.</div>`;
-  const list = S.signups.filter(x=>x.card_id===p.card_id);
+  const list = S.signups.filter(x=>x.practice_id===p.id);
   const mine = (list.find(x=>x.member_id===S.me.id)||{}).status;
   const past = p.date < S.today;
   const by = k => list.filter(x=>x.status===k);
   const none = Math.max(0, S.memberCount - list.length);
   return `<div class="su"><div class="lbl2">${past?"Ilmoittautuneet":"Osallistutko?"}</div>
-    ${past?"":`<div class="seg">${SU.map(([k,l])=>`<button data-s="${k}" class="${mine===k?"on":""}" data-act="signup" data-c="${p.card_id}" data-v="${k}">${l} ${by(k).length}</button>`).join("")}</div>`}
+    ${past?"":`<div class="seg">${SU.map(([k,l])=>`<button data-s="${k}" class="${mine===k?"on":""}" data-act="signup" data-p="${p.id}" data-v="${k}">${l} ${by(k).length}</button>`).join("")}</div>`}
     <details><summary>Kyllä ${by("kylla").length} · Ehkä ${by("ehka").length} · Ei ${by("ei").length} · Ei vastannut ${none}</summary>
     ${SU.map(([k,l])=>by(k).length?`<div class="who"><b>${l}:</b> ${by(k).map(x=>esc(x.name)).join(", ")}</div>`:"").join("")}</details></div>`;
 }
@@ -689,7 +688,7 @@ function practiceReqBox(p){
   if(!c) return emptyBox("Pakolliset suoritteet tulevat harjoituskortilta, kun harjoituskortti on valittu.");
   const rs=reqsOfCard(c.id).filter(r=>r.year===+p.date.slice(0,4));
   if(!rs.length) return emptyBox("Tähän harjoitukseen ei ole määritelty pakollisia suoritteita. Voit lisätä ne harjoituskortille kohdasta <b>Muokkaa harjoituskorttia</b>.");
-  const ppl=RQ().people||[]; const yes=new Set(S.signups.filter(x=>x.card_id===c.id&&x.status==="kylla").map(x=>x.member_id));
+  const ppl=RQ().people||[]; const yes=new Set(S.signups.filter(x=>x.practice_id===p.id&&x.status==="kylla").map(x=>x.member_id));
   return `<h3 class="sec">Suoritteiden kirjaaminen</h3><div class="muted" style="margin-bottom:6px">Raahaa suorittaneet Henkilöt-listasta laatikkoon tai käytä Merkitse-painiketta.</div>
     ${rs.map(r=>{ const here=RQ().completions.filter(x=>x.req_id===r.id&&x.practice_id===p.id); const before=new Set(RQ().completions.filter(x=>x.req_id===r.id&&x.practice_id!==p.id).map(x=>x.member_id)).size;
       return `<div class="rbox" data-rdrop="${r.id}" data-p="${p.id}"><div class="rt">${esc(reqLabel(r))} ${r.year}<span style="flex:1"></span><button class="btn small" data-act="markReq" data-r="${r.id}" data-p="${p.id}">Merkitse</button></div>
@@ -698,7 +697,7 @@ function practiceReqBox(p){
 }
 function openMarkReq(rid, pid){
   const r=reqById(rid), p=P(pid); const ppl=(RQ().people||[]).slice();
-  const yes=new Set(S.signups.filter(x=>x.card_id===p.card_id&&x.status==="kylla").map(x=>x.member_id));
+  const yes=new Set(S.signups.filter(x=>x.practice_id===p.id&&x.status==="kylla").map(x=>x.member_id));
   ppl.sort((a,b)=>(yes.has(b.id)-yes.has(a.id))||a.name.localeCompare(b.name,"fi"));
   openSheet(`<h2>${esc(reqLabel(r))}: ${esc(fmtD(p.date))}</h2><div class="muted" style="margin-bottom:8px">Ruksaa tällä kerralla suorittaneet. Aiemmat suoritukset säilyvät henkilön historiassa.</div>
     <form class="f" id="markForm" data-r="${r.id}" data-p="${p.id}">${ppl.map(m=>{ const cs=compsOf(r.id,m.id), here=cs.some(x=>x.practice_id===p.id), prev=cs.find(x=>x.practice_id!==p.id);
@@ -712,7 +711,7 @@ const PL = () => S.plan || {};
 const plRJ = mid => isRJ(mid) || (PL().rj||[]).includes(mid);
 const hasC = mid => hasCq(mid) || (PL().c||[]).includes(mid);
 const plName = mid => (((RQ().people||[]).find(x=>x.id===mid))||{}).name || (PL().names||{})[mid] || (S.signups.find(x=>x.member_id===mid)||{}).name || "?";
-const plYes = p => p.card_id ? S.signups.filter(x=>x.card_id===p.card_id&&x.status==="kylla").map(x=>x.member_id) : [];
+const plYes = p => S.signups.filter(x=>x.practice_id===p.id&&x.status==="kylla").map(x=>x.member_id);
 function plReqs(p){ const c=p.card_id?C(p.card_id):null; return c ? reqsOfCard(c.id).filter(r=>r.year===+p.date.slice(0,4)) : []; }
 const plMissing = (p, mid) => plReqs(p).filter(r=>applies(r,mid) && !compOf(r.id,mid));
 function plChip(p, mid, rm){
@@ -1226,9 +1225,9 @@ document.addEventListener("click", async e=>{
   else if(a==="attachPick"){ openAttachPick(id); }
   else if(a==="attach"){ const pid=el.dataset.p; try{ await act("app_attach_card",{p_practice:pid,p_card:el.dataset.c},"Harjoituskortti liitetty"); openPractice(pid); }catch(_){} }
   else if(a==="detach"){ try{ await act("app_detach_card",{p_practice:id},"Harjoituskortti palasi koriin"); openPractice(id); }catch(_){} }
-  else if(a==="signup"){ const cid=el.dataset.c, v=el.dataset.v; const cur=(S.signups.find(x=>x.card_id===cid&&x.member_id===S.me.id)||{}).status;
-    const nv = cur===v ? null : v; const sheetOpen=$("#sheetBg").classList.contains("open"); const pid=(practiceOf(cid)||{}).id;
-    try{ await act("app_set_signup",{p_card:cid,p_status:nv}, nv?"Ilmoittautuminen tallennettu":"Vastaus poistettu"); if(sheetOpen&&pid) openPractice(pid); }catch(_){} }
+  else if(a==="signup"){ const pid=el.dataset.p, v=el.dataset.v; const cur=(S.signups.find(x=>x.practice_id===pid&&x.member_id===S.me.id)||{}).status;
+    const nv = cur===v ? null : v; const sheetOpen=$("#sheetBg").classList.contains("open");
+    try{ await act("app_set_practice_signup",{p_practice:pid,p_status:nv}, nv?"Ilmoittautuminen tallennettu":"Vastaus poistettu"); if(sheetOpen) openPractice(pid); }catch(_){} }
   else if(a==="addP"){ openAddPractice(); }
   else if(a==="ryear"){ S.f.ryear=+el.dataset.v; render(); }
   else if(a==="rqual"){ S.f.rqual=el.dataset.v; render(); }
