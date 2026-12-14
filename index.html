@@ -819,6 +819,15 @@ function autoCars(p){
 function plSelVeh(){ const pl=PL(), vs=pl.vehicles||[];
   if(!pl.useVeh) pl.useVeh = pl.cars ? pl.cars.map(c=>c.v) : vs.map(v=>v.id);
   return vs.filter(v=>pl.useVeh.includes(v.id)); }
+/* Valinnan eteneminen: C → RJ → 1 → 2 → 3 → 4 ja sitten seuraava auto; täytetyt paikat ohitetaan. */
+function plNextSeat(ci, role){
+  const cars=PL().cars||[], seq=[];
+  cars.forEach((c,i)=>{ const v=vehById(c.v)||{other_seats:0};
+    if(v.c_seat) seq.push([i,"c",c.c]); if(v.rj_seat) seq.push([i,"rj",c.rj]);
+    for(let k=0;k<v.other_seats;k++) seq.push([i,"s"+(k+1),(c.m||[])[k]]); });
+  const at=seq.findIndex(x=>x[0]===ci&&x[1]===role);
+  const nx=seq.slice(at+1).find(x=>!x[2]) || seq.slice(0,Math.max(at,0)).find(x=>!x[2]);
+  return nx ? `c:${nx[0]}:${nx[1]}` : ""; }
 const plClearCar = (c, mid) => { if(c.rj===mid) c.rj=null; if(c.c===mid) c.c=null; c.m=(c.m||[]).map(m=>m===mid?null:m); };
 function plRemove(spec, mid){ const pl=PL(), [k,i]=spec.split(":");
   if(k==="g") pl.groups[+i]=pl.groups[+i].filter(m=>m!==mid); else plClearCar(pl.cars[+i], mid);
@@ -832,8 +841,7 @@ function plPlace(spec, mid){ const pl=PL(), [k,i,role]=spec.split(":");
   else if(role[0]==="s") idx=+role.slice(1)-1;
   pl.cars.forEach(x=>plClearCar(x, mid));
   if(idx>=0) c.m[idx]=mid; else c[role]=mid;
-  const nxt = role==="rj"||role==="c" ? null : c.m.findIndex(m=>!m);
-  if(nxt!=null && nxt>=0) S.plTarget=`c:${i}:s${nxt+1}`;
+  S.plTarget = plNextSeat(+i, role==="m" ? "s"+(idx+1) : role);
   return "cars"; }
 
 /* ---------- Ylläpito ---------- */
@@ -1163,7 +1171,7 @@ document.addEventListener("click", async e=>{
   else if(a==="plManC"){ if(!(PL().vehicles||[]).length){ toast("Ajoneuvoja ei ole määritelty (Ylläpito)"); return; }
     if(PL().cars && !confirm("Korvataanko nykyinen autojako tyhjillä autoilla?")) return;
     const vs=plSelVeh(); if(!vs.length){ toast("Valitse ensin käytössä olevat autot"); return; }
-    PL().cars=vs.map(v=>({v:v.id,rj:null,c:null,m:Array(v.other_seats).fill(null)})); const v0=vs[0]; S.plTarget=`c:0:${v0.rj_seat?"rj":v0.c_seat?"c":"s1"}`; rePlan(id); await savePlan(id,"cars"); }
+    PL().cars=vs.map(v=>({v:v.id,rj:null,c:null,m:Array(v.other_seats).fill(null)})); const v0=vs[0]; S.plTarget=`c:0:${v0.c_seat?"c":v0.rj_seat?"rj":"s1"}`; rePlan(id); await savePlan(id,"cars"); }
   else if(a==="plVeh"){ const pl=PL(), vid=+el.dataset.v; plSelVeh();
     if(pl.useVeh.includes(vid)){
       const ci=(pl.cars||[]).findIndex(c=>c.v===vid), c=ci>=0?pl.cars[ci]:null;
