@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <meta http-equiv="Cache-Control" content="no-cache">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src https://zkkmuzekddbmmlgrmamk.supabase.co; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#b3261e">
 <title>HARPA – harjoitusohjelma</title>
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
@@ -156,9 +158,15 @@ table.mx td.na{background:#ececea;color:#9b9b98}
 table.mx td.na.okx{color:#3d7a48;font-weight:600}
 table.mx td small{font-weight:600;color:#3d7a48;margin-left:3px}
 table.mx tfoot td{background:#f7f7f4;font-size:12px;color:#555;font-weight:600}
+@media (prefers-color-scheme:dark){
+  table.mx{background:var(--card);border-color:var(--line)} table.mx th,table.mx td{border-color:var(--line)}
+  table.mx thead th{background:#2c2b28;color:var(--muted)} table.mx td:first-child,table.mx th:first-child,table.mx tfoot td{background:#2a2926;color:var(--ink)}
+  table.mx td.ok{background:#1f3a22;color:#8fd694} table.mx td.miss{background:#45201d;color:#f08a80}
+  table.mx td.na{background:#2a2926;color:#77756f} table.mx td.na.okx,table.mx td small{color:#8fd694}
+}
 .nlink{background:none;border:0;padding:0;font:inherit;font-weight:600;color:var(--ink);cursor:pointer;text-decoration:underline;text-decoration-color:#bbb;text-underline-offset:3px}
 .nlink:hover{color:var(--accent)}
-table.mx td.click{cursor:pointer}table.mx td.click{cursor:pointer}
+table.mx td.click{cursor:pointer}
 .rb{display:inline-block;font-size:11.5px;font-weight:600;padding:2px 8px;border-radius:999px;border:1px solid var(--info);color:var(--info);white-space:nowrap}
 .rbox{border:2px dashed var(--line);border-radius:var(--r);padding:10px;margin-bottom:8px;background:var(--card)}
 .rbox.rbox-empty{padding:18px 14px;text-align:center}
@@ -309,7 +317,6 @@ function checkFiFields(f){
   return true;
 }
 const nextPractice = () => S.practices.find(p=>!p.cancelled && p.date>=S.today);
-function confirmTwice(msg){ return confirm(msg); }
 
 /* ---------- token ja API ---------- */
 function store(k,v){ try{ v===null?localStorage.removeItem(k):localStorage.setItem(k,v); }catch(_){} }
@@ -411,7 +418,7 @@ function render(){
   fab.classList.toggle("hidden", !(ok && can("ryhma") && (S.view==="korit"||S.view==="etusivu")));
   fab.textContent = S.view==="korit" ? "+ Uusi harjoituskortti" : "+ Lisää harjoituskerta";
   if(!S.token){ $("#main").innerHTML = `<div class="login"><img src="favicon.svg" alt="" class="llogo"><h2>Kirjaudu HARPAan</h2>
-    <p>${S.invalid?"Kirjautumisesi on vanhentunut. Kirjaudu uudelleen.":"Kirjaudu pääkäyttäjältä saamallasi käyttäjätunnuksella ja salasanalla. Sovellus muistaa sinut tällä laitteella."}</p>
+    <p>${S.invalid?"Kirjautumisesi on vanhentunut. Kirjaudu uudelleen.":"Kirjaudu ylläpitäjältä saamallasi käyttäjätunnuksella ja salasanalla. Sovellus muistaa sinut tällä laitteella."}</p>
     <form id="loginForm"><input name="u" required autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="Käyttäjätunnus">
     <input name="pw" type="password" required autocomplete="current-password" placeholder="Salasana">
     <button class="btn primary" type="submit">Kirjaudu</button></form><p id="loginMsg" class="err" style="margin:10px 0 0"></p></div>
@@ -444,7 +451,7 @@ function kertaHead(p, lbl){
 }
 function heroHtml(p){
   if(!p) return `<div class="kerta hero"><div class="k-lbl">Seuraava harjoituskerta</div><div class="k-big">Ei tulevia harjoituskertoja</div>
-    <div class="muted" style="margin-bottom:10px">${can("paa")?"Luo kausi Ylläpito-välilehdellä.":"Pääkäyttäjä ei ole vielä luonut kautta."}</div></div>`;
+    <div class="muted" style="margin-bottom:10px">${can("paa")?"Luo kausi Ylläpito-välilehdellä.":"Ylläpitäjä ei ole vielä luonut kautta."}</div></div>`;
   const c = p.card_id ? C(p.card_id) : null, d=daysTo(p.date);
   const when = d===0 ? "Tänään" : d===1 ? "Huomenna" : `${d} päivän päästä`;
   return `<div class="kerta hero">${kertaHead(p, `Seuraava harjoituskerta · ${when}`)}
@@ -481,7 +488,7 @@ function filteredPractices(){
 function renderHome(){
   const next = nextPractice();
   let h = "";
-  if(S.me.must_change_pw) h += `<div class="notice warn">Vaihda pääkäyttäjältä saamasi alkusalasana omaksi. <button class="btn small" data-act="password">Vaihda salasana</button></div>`;
+  if(S.me.must_change_pw) h += `<div class="notice warn">Vaihda ylläpitäjältä saamasi alkusalasana omaksi. <button class="btn small" data-act="password">Vaihda salasana</button></div>`;
   const heroH = heroHtml(next);
   h += `<div class="bar" style="margin-top:2px"><div class="seg"><button class="${S.f.mode==="lista"?"on":""}" data-act="mode" data-v="lista">Lista</button><button class="${S.f.mode==="kalenteri"?"on":""}" data-act="mode" data-v="kalenteri">Kalenteri</button></div>
     ${S.me.group_id?`<button class="chip ${S.f.mine?"on":""}" data-act="mine">Oman ryhmän vuorot</button>`:""}
@@ -508,7 +515,7 @@ function renderCal(ps, next){
     h += `<div class="c ${d.getMonth()!==m-1?"o":""} ${s===S.today?"td":""}"><div class="dn">${d.getDate()}</div>
       ${evs.map(p=>{ const c=p.card_id?C(p.card_id):null; const g=G(p.group_id);
         return `<button class="ev ${p.cancelled?"cancel":""} ${c?"":"empty"}" style="background:${esc(g?g.color:"#8a8780")}" data-act="openP" data-id="${p.id}">
-          ${isOdd(p)?`<b>${esc(p.start)}</b> `:""}${esc(c?c.title:(g?g.name:"–"))}</button>`; }).join("")}</div>`;
+          ${isOdd(p)?`<b>${esc(fiTime(p.start))}</b> `:""}${esc(c?c.title:(g?g.name:"–"))}</button>`; }).join("")}</div>`;
   }
   return h + `</div><div class="muted" style="margin-top:8px">Katkoviivalla merkityiltä harjoituskerroilta puuttuu vielä harjoituskortti. Lihavoitu kellonaika = poikkeava aloitusaika.</div>`;
 }
@@ -517,7 +524,7 @@ function cardHtml(c, opts={}){
   const st = cardState(c), p = practiceOf(c.id);
   const editable = can("ryhma");
   return `<div class="card ccard" ${editable&&st!=="pidetty"?`draggable="true" data-drag="${c.id}"`:""}>
-    <div class="row1"><span class="pill ${st}">${stateLabel(st)}</span>${c.start_time?`<span class="${c.start_time!==S.settings.default_start?"odd":"muted"}">klo ${esc(c.start_time)}</span>`:""}${c.duration_min?`<span class="muted">${c.duration_min} min</span>`:""}
+    <div class="row1"><span class="pill ${st}">${stateLabel(st)}</span>${c.start_time?`<span class="${c.start_time!==S.settings.default_start?"odd":"muted"}">klo ${esc(fiTime(c.start_time))}</span>`:""}${c.duration_min?`<span class="muted">${c.duration_min} min</span>`:""}
       ${p?`<span class="muted" style="margin-left:auto">${esc(fmtDY(p.date))} · ${esc(gName(p.group_id))}</span>`:""}</div>
     <div class="title">${esc(c.title)}</div>
     ${reqsOfCard(c.id).length?`<div style="margin:2px 0 4px">${reqBadges(c.id)}</div>`:""}
@@ -541,7 +548,7 @@ function renderKorit(){
     <div class="bar"><div class="seg">${STATES.map(([k,l])=>`<button class="${S.f.state===k?"on":""}" data-act="cstate" data-k="${k}">${l} ${counts[k]}</button>`).join("")}</div>
     <input type="search" id="cq" placeholder="Hae harjoituskorttia" value="${esc(S.f.q)}"></div>`;
   if(bid===null) h += `<div class="muted" style="margin:-2px 2px 10px">Avoimesta korista mikä tahansa ryhmä voi poimia kortin omalle vuorolleen. Ryhmänjohtajat luovat uusia kortteja tänne tai oman ryhmänsä koriin.</div>`;
-  else h += `<div class="muted" style="margin:-2px 2px 10px">${esc(gName(bid))}n kortit. Ne liitetään ${esc(gName(bid))}n vuoroille. Ryhmäkoriin kortteja lisää pääkäyttäjä tai ryhmän ryhmänjohtajat.</div>`;
+  else h += `<div class="muted" style="margin:-2px 2px 10px">Korin ${esc(gName(bid))} kortit liitetään vastuutahon ${esc(gName(bid))} vuoroille. Ryhmäkoriin kortteja lisäävät ylläpitäjä ja ryhmän ryhmänjohtajat.</div>`;
   const cardsH = list.length ? `<div class="cardgrid">${list.map(c=>cardHtml(c)).join("")}</div>` : `<div class="empty">Ei harjoituskortteja tässä näkymässä.</div>`;
   if(!can("ryhma")) return `<div class="narrow">${h}${cardsH}</div>`;
   const up = S.practices.filter(p=>!p.cancelled && p.date>=S.today && (bid===null || p.group_id===bid || can("paa"))).slice(0,40);
@@ -560,7 +567,7 @@ function renderHistoria(){
       <div class="t"><div class="n">${esc(c.title)}</div></div><div>${gBadge(p.group_id)}</div></div>`).join("")}</div>` : `<div class="empty">Ei vielä pidettyjä harjoituksia.</div>`;
   const log = S.f.logAll ? S.log : S.log.slice(0,40);
   h += `<div class="group">Muutosloki</div><div class="card">${log.map(l=>{ const d=new Date(l.at);
-      return `<div class="logrow"><span class="muted">${d.getDate()}.${d.getMonth()+1}.${d.getFullYear()} ${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}</span> · <b>${esc(l.who)}</b> · ${esc(l.action)}${l.details?`: ${esc(l.details)}`:""}</div>`; }).join("")||`<div class="muted">Ei muutoksia.</div>`}
+      return `<div class="logrow"><span class="muted">${d.getDate()}.${d.getMonth()+1}.${d.getFullYear()} ${String(d.getHours()).padStart(2,"0")}.${String(d.getMinutes()).padStart(2,"0")}</span> · <b>${esc(l.who)}</b> · ${esc(l.action)}${l.details?`: ${esc(l.details)}`:""}</div>`; }).join("")||`<div class="muted">Ei muutoksia.</div>`}
     ${!S.f.logAll && S.log.length>40?`<div style="margin-top:8px"><button class="btn small" data-act="logAll">Näytä enemmän</button></div>`:""}</div>`;
   return `<div class="narrow">${h}</div>`;
 }
@@ -935,7 +942,7 @@ function openPractice(id){
       <div class="actions"><button class="btn primary" data-act="swapPick" data-id="${p.id}">Vaihda vuoro toisen harjoituskerran kanssa</button></div></div>`;
     right += `<h3 class="sec">Muuta harjoituskertaa</h3><form class="f card" id="practiceForm" data-id="${p.id}">
       <div class="two"><label>Päivä${dIn("date",p.date,"required")}</label>
-      ${can("paa")?`<label>Vastuutaho (pääkäyttäjä)<select name="group">${groupOptions(p.group_id,true)}</select></label>`:`<input type="hidden" name="group" value="${p.group_id??""}">`}</div>
+      ${can("paa")?`<label>Vastuutaho (ylläpitäjä)<select name="group">${groupOptions(p.group_id,true)}</select></label>`:`<input type="hidden" name="group" value="${p.group_id??""}">`}</div>
       <div class="muted">Aika, kesto ja paikka kuuluvat harjoituskorttiin, joten ne muutetaan harjoituskortilta ja ne kulkevat kortin mukana.</div>
       <label>Lisätieto<textarea name="note" rows="2">${esc(p.note)}</textarea></label>
       <div class="actions"><button class="btn primary">Tallenna muutokset</button></div></form>`;
@@ -968,7 +975,7 @@ function openPickCard(pid){
   const sortF = (a,b)=> (cardState(a)==="kalenteroimatta"?0:1)-(cardState(b)==="kalenteroimatta"?0:1) || a.title.localeCompare(b.title,"fi");
   openSheet(`<h2>Valitse harjoituskortti: ${esc(fmtD(p.date))} · ${esc(gName(p.group_id))}</h2>
     ${p.card_id?`<div class="muted">Nykyinen harjoituskortti palaa koriin.</div>`:""}
-    ${sec(`${gName(p.group_id)}n kori`, own.sort(sortF))}${sec("Avoin kori", open.sort(sortF))}${can("paa")?sec("Muut korit (pääkäyttäjä)", other.sort(sortF)):""}
+    ${sec(`Oma kori: ${gName(p.group_id)}`, own.sort(sortF))}${sec("Avoin kori", open.sort(sortF))}${can("paa")?sec("Muut korit (ylläpitäjä)", other.sort(sortF)):""}
     ${!cs.length?`<div class="empty">Ei liitettäviä harjoituskortteja. Luo ensin harjoituskortti Korit-välilehdellä.</div>`:""}
     <div class="actions"><button class="btn" data-act="openP" data-id="${p.id}">Takaisin</button></div>`);
 }
@@ -977,14 +984,14 @@ function openAttachPick(cid){
   const ps = S.practices.filter(p=>!p.cancelled && p.date>=S.today && p.id!==(cur&&cur.id) && (can("paa") || c.basket==null || c.basket===p.group_id));
   if(c.basket!=null && can("paa")){
     const own=ps.filter(p=>p.group_id===c.basket), rest=ps.filter(p=>p.group_id!==c.basket);
-    openSheet(`<h2>Liitä viikolle: ${esc(c.title)}</h2><div class="group">${esc(gName(c.basket))}n vuorot</div>
+    openSheet(`<h2>Liitä viikolle: ${esc(c.title)}</h2><div class="group">Vuorot: ${esc(gName(c.basket))}</div>
       <div class="plist">${own.map(p=>pickRow(p,cid)).join("")||`<div class="empty">Ei tulevia vuoroja.</div>`}</div>
-      <div class="group">Muut kerrat (pääkäyttäjä voi liittää minne tahansa)</div><div class="plist">${rest.map(p=>pickRow(p,cid)).join("")}</div>
+      <div class="group">Muut kerrat (ylläpitäjä voi liittää minne tahansa)</div><div class="plist">${rest.map(p=>pickRow(p,cid)).join("")}</div>
       <div class="actions"><button class="btn" data-act="close">Peruuta</button></div>`); return;
   }
   const mineFirst = S.me.group_id ? ps.filter(p=>p.group_id===S.me.group_id) : [];
   openSheet(`<h2>Liitä viikolle: ${esc(c.title)}</h2>
-    ${c.basket!=null&&!can("paa")?`<div class="muted">Kortti on ${esc(gName(c.basket))}n korissa, joten se voidaan liittää vain ${esc(gName(c.basket))}n vuoroille.</div>`:""}
+    ${c.basket!=null&&!can("paa")?`<div class="muted">Kortti on korissa ${esc(gName(c.basket))}, joten sen voi liittää vain vastuutahon ${esc(gName(c.basket))} vuoroille.</div>`:""}
     ${S.me.group_id && c.basket==null && mineFirst.length?`<div class="group">Oman ryhmän vuorot</div><div class="plist">${mineFirst.slice(0,12).map(p=>pickRow(p,cid)).join("")}</div><div class="group">Kaikki tulevat kerrat</div>`:""}
     <div class="plist">${ps.map(p=>pickRow(p,cid)).join("")||`<div class="empty">Ei sopivia tulevia harjoituskertoja.</div>`}</div>
     <div class="actions"><button class="btn" data-act="close">Peruuta</button></div>`);
@@ -1015,7 +1022,7 @@ function openCard(id){
     <label>Kuvaus<textarea name="description" rows="4">${esc(c?c.description:"")}</textarea></label>
     <label>Tavoitteet<textarea name="goals" rows="2">${esc(c?c.goals:"")}</textarea></label>
     <label>Tarvittava kalusto<textarea name="equipment" rows="2">${esc(c?c.equipment:"")}</textarea></label>
-    <div class="two"><label>Aloitusaika (tyhjä = ${esc(S.settings.default_start)})${tIn("start",c&&c.start_time?c.start_time:"")}</label>
+    <div class="two"><label>Aloitusaika (tyhjä = ${esc(fiTime(S.settings.default_start))})${tIn("start",c&&c.start_time?c.start_time:"")}</label>
       <label>Kesto (min)<input name="duration" type="number" min="0" max="600" value="${esc(c&&c.duration_min!=null?c.duration_min:"")}"></label></div>
     <label>Paikka<input name="location" maxlength="200" value="${esc(c&&c.location?c.location:"")}" placeholder="esim. Paloasema, harjoitusalue"></label>
     ${basketSel}
@@ -1039,7 +1046,7 @@ function openAddPractice(){
 }
 function openPassword(force){
   openSheet(`<h2>${force?"Vaihda alkusalasana":"Vaihda salasana"}</h2>
-    ${force?`<p class="muted">Kirjauduit pääkäyttäjältä saamallasi alkusalasanalla. Valitse oma salasana, jota et käytä muualla.</p>`:""}
+    ${force?`<p class="muted">Kirjauduit ylläpitäjältä saamallasi alkusalasanalla. Valitse oma salasana, jota et käytä muualla.</p>`:""}
     <form class="f" id="pwForm"><label>Uusi salasana (vähintään 8 merkkiä)<input type="password" name="p1" minlength="8" required autocomplete="new-password"></label>
     <label>Uusi salasana uudelleen<input type="password" name="p2" minlength="8" required autocomplete="new-password"></label>
     <p class="err" id="pwErr"></p><div class="actions">${force?"":`<button type="button" class="btn ghost" data-act="close">Peruuta</button>`}<button class="btn primary">Vaihda</button></div></form>`);
@@ -1162,10 +1169,12 @@ function openRebuild(id){
 }
 function openPrivacy(){
   openSheet(`<h2>Mitä tietoja tallennetaan</h2><div class="txt" style="font-size:14.5px;line-height:1.5"><ul>
-    <li>Käyttäjästä: nimi tai nimimerkki, käyttäjätunnus, salasanan tiiviste (bcrypt), koulutusryhmä, oikeustaso ja viimeisin käyttöpäivä. Sähköposteja ei tallenneta.</li>
-    <li>Harjoitusohjelma: kerrat, vastuutahot, harjoituskortit ja muutosloki (kuka muutti mitä ja milloin).</li>
+    <li>Käyttäjästä: nimimerkki (ei oikeaa nimeä), käyttäjätunnus, salasanan tiiviste (bcrypt), koulutusryhmä, oikeustaso, kyvyt (esim. Ryhmänjohtaja, C-kortti) ja viimeisin käyttöpäivä. Sähköposteja ei tallenneta.</li>
+    <li>Harjoitusohjelma: kerrat, vastuutahot, harjoituskortit liitteineen, ilmoittautumiset, ryhmä- ja autojaot sekä muutosloki (kuka muutti mitä ja milloin).</li>
+    <li>Pakolliset suoritteet: kirjatut suoritukset ja henkilökohtaiset vapautukset. Muiden suoritukset näkevät vain ryhmänjohtajat ja ylläpitäjä.</li>
+    <li>Liitetiedostot poistuvat automaattisesti 13 kuukauden kuluttua.</li>
     <li>Tiedot ovat Supabase-tietokannassa EU-alueella. Kaikki lukeminen ja muokkaus kulkee kirjautumisen ja oikeustason tarkistavien funktioiden kautta.</li>
-    <li>Kirjautuminen säilyy tällä laitteella, kunnes kirjaudut ulos.</li></ul></div><div class="actions"><button class="btn" data-act="close">Sulje</button></div>`);
+    <li>Kirjautuminen säilyy tällä laitteella, kunnes kirjaudut ulos, kuitenkin enintään vuoden.</li></ul></div><div class="actions"><button class="btn" data-act="close">Sulje</button></div>`);
 }
 
 /* ---------- tapahtumat ---------- */
