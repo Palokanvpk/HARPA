@@ -2,7 +2,7 @@
 
 Harjoitusten aikataulutus Excelin tilalle. Etusivulla seuraava harjoitus ja tulevat kerrat listana tai kalenterina, harjoituskortisto viidessä korissa (ryhmät 1–4 ja avoin kori), historia ja muutosloki sekä ylläpito.
 
-- **Sivu:** GitHub Pages (`index.html`, `config.js`, `favicon.svg`)
+- **Sivu:** GitHub Pages, osoite https://palokanvpk.github.io/HARPA/ (`index.html`, `config.js`, `favicon.svg`)
 - **Tietokanta:** Supabase (EU)
 - **Kirjautuminen:** käyttäjätunnus ja salasana, jotka pääkäyttäjä luo Ylläpito-välilehdellä. Alkusalasana vaihdetaan ensimmäisellä kirjautumisella. Sähköposteja ei tallenneta.
 
