@@ -793,6 +793,14 @@ function askCount(def){ const v=prompt("Montako ryhmää?", String(def||2)); if(
 /* Automaattinen ryhmäjako: ryhmänjohtajat ensin tasan, sitten suoritteen puuttujat, sitten muut – aina pienimpään ryhmään. */
 function autoGroups(p, n){
   const yes=plYes(p), gs=Array.from({length:n},()=>[]);
+  /* Jos autojako on jo tehty, ryhmät muodostetaan autojen järjestyksessä (auto 1 → ryhmä 1 jne.). */
+  const cars=(PL().cars||[]).map(c=>[c.c,c.rj,...(c.m||[])].filter(m=>m&&yes.includes(m))).filter(c=>c.length);
+  if(cars.length){
+    const rest=yes.filter(m=>!cars.some(c=>c.includes(m)));
+    if(cars.length===n){ cars.forEach((c,i)=>gs[i].push(...c)); rest.forEach(m=>gs.slice().sort((a,b)=>a.length-b.length)[0].push(m)); return gs; }
+    const all=cars.flat().concat(rest); let k=0;
+    gs.forEach((g,i)=>{ const sz=Math.floor(all.length/n)+(i<all.length%n?1:0); g.push(...all.slice(k,k+sz)); k+=sz; });
+    return gs; }
   const shuffle=a=>{ for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; };
   const rj=shuffle(yes.filter(plRJ)), rest=yes.filter(m=>!plRJ(m)), miss=shuffle(rest.filter(m=>plMissing(p,m).length)), oth=shuffle(rest.filter(m=>!plMissing(p,m).length));
   const put=(list,score)=>list.forEach(m=>{ const g=gs.slice().sort((a,b)=>score(a)-score(b)||a.length-b.length)[0]; g.push(m); });
@@ -801,7 +809,10 @@ function autoGroups(p, n){
 }
 /* Automaattinen autojako: ryhmänjohtajan paikalle RJ (mieluiten ilman C-korttia), C-kuljettajaksi C-kortillinen, muut tasaisesti vapaille paikoille. */
 function autoCars(p){
-  const vs=plSelVeh(); let pool=plYes(p).slice();
+  const vs=plSelVeh(), yes=plYes(p);
+  /* Jos ryhmäjako on jo tehty, autot täytetään ryhmien järjestyksessä (ryhmä 1 ensin). */
+  const grp=(PL().groups||[]).flat().filter(m=>yes.includes(m)), byGroup=grp.length>0;
+  let pool=byGroup ? grp.concat(yes.filter(m=>!grp.includes(m))) : yes.slice();
   const take=f=>{ const i=pool.findIndex(f); return i<0?null:pool.splice(i,1)[0]; };
   /* Kortittomat ja ei-ryhmänjohtajat ensin takapenkeille, jotta myöhemmille autoille jää RJ:t ja C-kuljettajat. */
   const plain=m=>!plRJ(m)&&!hasC(m);
@@ -809,7 +820,7 @@ function autoCars(p){
     if(!pool.length) return c;
     if(v.rj_seat) c.rj = take(m=>plRJ(m)&&!hasC(m)) || take(plRJ);
     if(v.c_seat) c.c = take(m=>hasC(m)&&!plRJ(m)) || take(hasC);
-    for(let k=0;k<c.m.length && pool.length;k++) c.m[k] = take(plain) || take(m=>!plRJ(m)) || pool.shift();
+    for(let k=0;k<c.m.length && pool.length;k++) c.m[k] = byGroup ? pool.shift() : (take(plain) || take(m=>!plRJ(m)) || pool.shift());
     if(v.rj_seat && !c.rj) c.rj = take(()=>true);
     if(v.c_seat && !c.c) c.c = take(()=>true);
     return c; });
