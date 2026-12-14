@@ -283,6 +283,8 @@ const fmtLong = s => { const d=pd(s); const w=WDL[d.getDay()]; return `${w[0].to
 const daysTo = s => Math.round((pd(s)-pd(S.today))/86400000);
 /* "ryhma" = Ryhmänjohtaja-kyky tai ylläpitäjä */
 const isRJ = mid => !!(S.R && S.R.quals && S.R.quals.some(q=>q.name==="Ryhmänjohtaja" && S.R.member_quals.some(x=>x.member_id===mid&&x.qual_id===q.id)));
+/* Ryhmänjohtaja muokkaa vain avoimen korin ja oman ryhmänsä korin kortteja */
+const canEditCard = c => !!c && (can("paa") || (can("ryhma") && (c.basket==null || c.basket===S.me.group_id)));
 const can = r => !!S.me && (r==="ryhma" ? (S.me.role==="paa" || isRJ(S.me.id)) : S.me.role===r);
 const G = id => S.groups.find(g=>g.id===id);
 const gName = id => id==null ? "Avoin kori" : (G(id)||{}).name || "–";
@@ -369,7 +371,7 @@ async function uploadFiles(cid, list){
   await loadAll(); openCard(cid);
 }
 function filesBox(c){
-  const fs=filesOf(c.id), edit=can("ryhma");
+  const fs=filesOf(c.id), edit=canEditCard(c);
   return `<label>Tiedostot</label><div class="card" style="padding:10px 12px">
     ${fs.map(f=>`<div class="frow"><button type="button" class="fchip" data-act="dlFile" data-id="${f.id}">${fileIcon(f)} ${esc(f.name)}</button>
       <span class="muted">${fileSize(f.size)} · säilyy ${esc(fiDate(String(f.expires_at).slice(0,10)))} asti</span><span style="flex:1"></span>
@@ -929,7 +931,7 @@ const groupOptions = (sel, withNone) => (withNone?`<option value="">–</option>
 function openPractice(id){
   const p=P(id); if(!p) return; S.sheetNext={t:"p",id}; const c=p.card_id?C(p.card_id):null;
   const edit = can("ryhma") && (p.date>=S.today || can("paa"));
-  const cardActs = edit&&!p.cancelled&&c ? `<button class="btn small" data-act="openC" data-id="${c.id}">Muokkaa harjoituskorttia</button><button class="btn small" data-act="detach" data-id="${p.id}">Irrota</button><button class="btn small primary" data-act="pickCard" data-id="${p.id}">Vaihda harjoituskortti</button>`
+  const cardActs = edit&&!p.cancelled&&c ? `<button class="btn small" data-act="openC" data-id="${c.id}">${canEditCard(c)?"Muokkaa harjoituskorttia":"Avaa harjoituskortti"}</button><button class="btn small" data-act="detach" data-id="${p.id}">Irrota</button><button class="btn small primary" data-act="pickCard" data-id="${p.id}">Vaihda harjoituskortti</button>`
     : c && can("ryhma") ? `<button class="btn small" data-act="openC" data-id="${c.id}">Avaa harjoituskortti</button>` : "";
   let left = `<div class="kerta">${kertaHead(p, "Harjoituskerta")}
     ${c ? hkHtml(p, c, cardActs)
@@ -946,7 +948,8 @@ function openPractice(id){
       <div class="muted">Aika, kesto ja paikka kuuluvat harjoituskorttiin, joten ne muutetaan harjoituskortilta ja ne kulkevat kortin mukana.</div>
       <label>Lisätieto<textarea name="note" rows="2">${esc(p.note)}</textarea></label>
       <div class="actions"><button class="btn primary">Tallenna muutokset</button></div></form>`;
-    if(p.cancelled) right += `<div class="actions" style="margin-top:10px"><button class="btn" data-act="uncancel" data-id="${p.id}">Kumoa peruutus</button></div>`;
+    if(can("paa")) right += `<div class="actions" style="margin-top:10px">${p.cancelled?`<button class="btn" data-act="uncancel" data-id="${p.id}">Kumoa peruutus</button>`
+      :`<button class="btn danger" data-act="cancelP" data-id="${p.id}">Peru harjoituskerta</button>`}</div>`;
   }
   const panel = can("ryhma") && !p.cancelled;
   openSheet(`<div class="psheet ${panel?"haspanel":""}"><div>${left}</div><div id="planBox" class="plan" data-p="${p.id}">${planBoxHtml(p)}</div>
@@ -1003,8 +1006,7 @@ function pickRow(p,cid){ const c=p.card_id?C(p.card_id):null;
 function openCard(id){
   S.sheetNext = id ? {t:"c",id} : null;
   const c = id ? C(id) : null; const st = c ? cardState(c) : "kalenteroimatta"; const p = c ? practiceOf(c.id) : null;
-  const canEdit = can("ryhma");
-  if(c && !canEdit){
+  if(c && !canEditCard(c)){
     openSheet(`<h2>${esc(c.title)}</h2>${cardHtml(c).replace(/<div class="links">[\s\S]*<\/div><\/div>$/,"</div>")}
       <dl class="kv">${c.goals?`<dt>Tavoitteet</dt><dd>${esc(c.goals)}</dd>`:""}<dt>Kori</dt><dd>${esc(gName(c.basket))}</dd>${c.created_by_name?`<dt>Luonut</dt><dd>${esc(c.created_by_name)}</dd>`:""}</dl>
       <div class="actions"><button class="btn" data-act="close">Sulje</button></div>`); return;
@@ -1047,7 +1049,7 @@ function openAddPractice(){
 function openPassword(force){
   openSheet(`<h2>${force?"Vaihda alkusalasana":"Vaihda salasana"}</h2>
     ${force?`<p class="muted">Kirjauduit ylläpitäjältä saamallasi alkusalasanalla. Valitse oma salasana, jota et käytä muualla.</p>`:""}
-    <form class="f" id="pwForm"><label>Uusi salasana (vähintään 8 merkkiä)<input type="password" name="p1" minlength="8" required autocomplete="new-password"></label>
+    <form class="f" id="pwForm" data-force="${force?1:""}">${force?"":`<label>Nykyinen salasana<input type="password" name="p0" required autocomplete="current-password"></label>`}<label>Uusi salasana (vähintään 8 merkkiä)<input type="password" name="p1" minlength="8" required autocomplete="new-password"></label>
     <label>Uusi salasana uudelleen<input type="password" name="p2" minlength="8" required autocomplete="new-password"></label>
     <p class="err" id="pwErr"></p><div class="actions">${force?"":`<button type="button" class="btn ghost" data-act="close">Peruuta</button>`}<button class="btn primary">Vaihda</button></div></form>`);
   if(force) $("#sheet").dataset.lock="1";
@@ -1061,7 +1063,7 @@ function openMember(id){
     <label>Koulutusryhmä<select name="group"><option value="">–</option>${trainingGroups().map(g=>`<option value="${g.id}" ${m&&m.group_id===g.id?"selected":""}>${esc(g.name)}</option>`).join("")}</select></label></div>
     ${S.R&&RQ().quals.length?`<label>Kyvyt</label><div>${RQ().quals.map(q=>`<label class="check"><input type="checkbox" name="qual" value="${q.id}" ${m&&RQ().member_quals.some(x=>x.member_id===m.id&&x.qual_id===q.id)?"checked":""}> ${esc(q.name)}</label>`).join("")}</div>`:""}
     ${S.R?exemptBox(m):""}
-    <div class="muted">Käyttäjä näkee harjoitukset ja korit sekä omat tietonsa. Ryhmänjohtaja-kyky (Kyvyt-kohta) antaa oikeuden liittää kortteja kerroille, vaihtaa vuoroja, muokata kortteja, luoda kortteja avoimeen ja oman ryhmän koriin sekä merkitä suorituksia ja nähdä kaikkien suoritukset. Ylläpitäjä tekee lisäksi ylläpidon.</div>
+    <div class="muted">Käyttäjä näkee harjoitukset ja korit sekä omat tietonsa. Ryhmänjohtaja-kyky (Kyvyt-kohta) antaa oikeuden liittää kortteja kerroille, vaihtaa vuoroja, luoda ja muokata kortteja avoimessa ja oman ryhmän korissa sekä merkitä suorituksia ja nähdä kaikkien suoritukset. Ylläpitäjä tekee lisäksi ylläpidon.</div>
     <p class="err" id="mErr"></p>
     <div class="actions">${m&&m.id!==S.me.id?`<button type="button" class="btn ghost" data-act="delMember" data-id="${m.id}">Poista</button>`:""}
       ${m?`<button type="button" class="btn" data-act="resetPw" data-id="${m.id}">Uusi salasana</button>`:""}<span style="flex:1"></span>
@@ -1264,6 +1266,8 @@ document.addEventListener("click", async e=>{
   else if(a==="swap"){ const x=P(el.dataset.a), y=P(el.dataset.b);
     if(!confirm(`Vaihdetaanko vuorot?\n${fmtD(x.date)}: ${gName(x.group_id)} → ${gName(y.group_id)}\n${fmtD(y.date)}: ${gName(y.group_id)} → ${gName(x.group_id)}\nHarjoituskortit siirtyvät ryhmien mukana.`)) return;
     try{ await act("app_swap_practices",{p_a:x.id,p_b:y.id},"Vuorot vaihdettu"); openPractice(x.id); }catch(_){} }
+  else if(a==="cancelP"){ const p=P(id); if(!confirm(`Perutaanko harjoituskerta ${fmtD(p.date)}?${p.card_id?" Harjoituskortti palaa koriin.":""}`)) return;
+    try{ await act("app_cancel_practice",{p_id:id,p_cancel:true,p_shift:false},"Harjoituskerta peruttu"); openPractice(id); }catch(_){} }
   else if(a==="uncancel"){ try{ await act("app_cancel_practice",{p_id:id,p_cancel:false,p_shift:false},"Peruutus kumottu"); openPractice(id); }catch(_){} }
   else if(a==="copyC"){ try{ const nid=await act("app_copy_card",{p_id:id},"Harjoituskortti kopioitu"); openCard(nid); }catch(_){} }
   else if(a==="delC"){ if(!confirm("Poistetaanko harjoituskortti?")) return; try{ await act("app_delete_card",{p_id:id},"Harjoituskortti poistettu"); closeSheet(); }catch(_){} }
@@ -1305,7 +1309,9 @@ document.addEventListener("submit", async e=>{
   }
   else if(f.id==="pwForm"){
     if(f.p1.value!==f.p2.value){ $("#pwErr").textContent="Salasanat eivät täsmää"; return; }
-    try{ await rpc("app_set_password",{p_new:f.p1.value}); delete $("#sheet").dataset.lock; closeSheet(); toast("Salasana vaihdettu"); loadAll(); }
+    try{ if(f.dataset.force) await rpc("app_set_password",{p_new:f.p1.value});
+      else { const r=await rpc("app_change_password",{p_old:f.p0.value,p_new:f.p1.value}); if(!r||!r.ok){ $("#pwErr").textContent=(r&&r.error)||"Vaihto epäonnistui"; return; } }
+      delete $("#sheet").dataset.lock; closeSheet(); toast("Salasana vaihdettu"); loadAll(); }
     catch(err){ $("#pwErr").textContent=err.message||"Vaihto epäonnistui"; }
   }
   else if(f.id==="practiceForm"){
