@@ -265,6 +265,7 @@ table.mx td.click{cursor:pointer}
 <div class="toast" id="toast"></div>
 
 <script src="config.js"></script>
+<script src="muutokset.js"></script>
 <script>
 const TOKEN_KEY = "harpa_token";
 const ROLES = [["katselija","Käyttäjä"],["paa","Ylläpitäjä"]];
@@ -431,13 +432,19 @@ function render(){
     <form id="loginForm"><input name="u" required autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="Käyttäjätunnus">
     <input name="pw" type="password" required autocomplete="current-password" placeholder="Salasana">
     <button class="btn primary" type="submit">Kirjaudu</button></form><p id="loginMsg" class="err" style="margin:10px 0 0"></p></div>
-    <div class="foot"><button data-act="privacy">Mitä tietoja tallennetaan</button></div>`; return; }
+    <div class="foot"><button data-act="privacy">Mitä tietoja tallennetaan</button>·<button data-act="changes">Versio ${esc(verTxt())}</button></div>`; return; }
   if(!S.loaded){ $("#main").innerHTML = `<div class="empty">Ladataan…</div>`; return; }
   const v = S.view==="korit" && can("ryhma") ? renderKorit() : S.view==="historia" && can("paa") ? renderHistoria() : S.view==="suoritteet" ? renderSuoritteet() : S.view==="kryhmat" ? renderKRyhmat() : S.view==="admin" && can("paa") ? renderAdmin() : renderHome();
   const roleTxt = ((ROLES.find(r=>r[0]===S.me.role)||[])[1]||"Käyttäjä") + (S.me.role!=="paa"&&isRJ(S.me.id)?" · Ryhmänjohtaja":"");
   $("#main").innerHTML = v + `<div class="foot">Kirjautuneena: ${esc(S.me.name)} · ${esc(roleTxt)}${S.me.group_id?` · ${esc(gName(S.me.group_id))}`:""}<br>
-    ${S.R?`<button data-act="person" data-id="${S.me.id}">Oma henkilökortti</button>·`:""}<button data-act="password">Vaihda salasana</button>·<button data-act="privacy">Mitä tietoja tallennetaan</button>·<button data-act="logout">Kirjaudu ulos</button></div>`;
+    ${S.R?`<button data-act="person" data-id="${S.me.id}">Oma henkilökortti</button>·`:""}<button data-act="password">Vaihda salasana</button>·<button data-act="privacy">Mitä tietoja tallennetaan</button>·<button data-act="logout">Kirjaudu ulos</button><br><button data-act="changes">Versio ${esc(verTxt())} · Muutoshistoria</button></div>`;
 }
+const verTxt = () => typeof VERSIO==="string" ? VERSIO : "–";
+function openChanges(){ const L=typeof MUUTOKSET!=="undefined"?MUUTOKSET:[];
+  openSheet(`<h2>Muutoshistoria</h2><div class="muted" style="margin-bottom:8px">Nykyinen versio ${esc(verTxt())}</div>
+    <table class="adm chg"><thead><tr><th>Päivä</th><th>Versio</th><th>Muutos</th></tr></thead><tbody>
+    ${L.map((x,i)=>({...x,v:`0.9.${i}-beta`})).reverse().map(x=>`<tr><td style="white-space:nowrap">${esc(x.d)}</td><td style="white-space:nowrap">${esc(x.v)}</td><td>${esc(x.t)}</td></tr>`).join("")}</tbody></table>
+    <div class="actions"><button class="btn" data-act="close">Sulje</button></div>`); }
 
 function hkHtml(p, c, actions){
   const g = G(p&&p.group_id);
@@ -1300,6 +1307,7 @@ document.addEventListener("click", async e=>{
   else if(a==="tgPick"){ e.stopPropagation(); S.tgSel = S.tgSel===el.dataset.m ? "" : el.dataset.m; render(); }
   else if(a==="tgDrop"){ if(!S.tgSel) return; await tgMove(S.tgSel, el.dataset.g); }
   else if(a==="tgEdit"){ e.stopPropagation(); openTgEdit(+id); }
+  else if(a==="changes"){ openChanges(); }
   else if(a==="exportTxt"){ openExport(id); }
   else if(a==="copyTxt"){ const t=$("#exportTxt"); try{ await navigator.clipboard.writeText(t.value); toast("Kopioitu leikepöydälle"); }catch(_){ t.select(); document.execCommand("copy"); toast("Kopioitu"); } }
   else if(a==="plClear"){ if(!confirm(el.dataset.k==="groups"?"Tyhjennetäänkö ryhmäjako?":"Tyhjennetäänkö autojako?")) return; PL()[el.dataset.k]=null; S.plTarget=""; rePlan(id); await savePlan(id, el.dataset.k); }
