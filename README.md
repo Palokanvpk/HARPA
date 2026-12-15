@@ -36,3 +36,7 @@ Kyvyt (esim. Ryhmänjohtaja, C-kortti, Savusukeltaja) ovat henkilökohtaisia, ja
 
 ## Tietosuoja
 Henkilöistä tallennetaan vain nimimerkki (ei oikeaa nimeä), käyttäjätunnus, salasanan tiiviste (bcrypt), koulutusryhmä, oikeustaso, kyvyt, ilmoittautumiset, suoritukset ja vapautukset sekä viimeisin käyttöpäivä. Taulut ovat lukossa (RLS ilman sääntöjä, ei oikeuksia anon- ja authenticated-rooleille), ja kaikki toiminnot kulkevat kirjautumisen ja oikeustason tarkistavien funktioiden kautta. Kirjautumistunniste säilytetään tietokannassa vain tiivisteenä ja vanhenee vuodessa. `config.js`:n avain on julkinen *publishable*-avain. Sivulla on sisältöturvakäytäntö (CSP), joka sallii yhteydet vain omaan Supabase-projektiin.
+
+## Versiot ja muutoshistoria
+
+Jokainen julkaistava muutos lisää rivin tiedoston `muutokset.js` loppuun (`{ d: "pp.kk.vvvv", t: "Muutos tiivistettynä." }`). Versionumero (0.9.N-beta) lasketaan automaattisesti rivien määrästä ja näkyy sovelluksen alaosassa, josta muutoshistoria avautuu.
