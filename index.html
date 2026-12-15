@@ -206,6 +206,12 @@ table.mx td.click{cursor:pointer}
 .frow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:3px 0}
 .pchip.done{border-color:var(--ok);color:var(--ok);cursor:pointer}
 .pchip.yes{border-color:var(--ok)}
+.pchip.own{background:color-mix(in srgb,var(--own,#1565c0) 22%,var(--card));font-weight:700}
+.pchip.tgsel{outline:2px solid var(--info)}
+.tggrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px}
+.tgbox{border-style:solid;margin:0}.tgbox.tgmine{box-shadow:0 0 0 2px var(--info)}.tgbox.drop{outline:2px dashed var(--info)}
+.tgbox .rt{display:flex;align-items:center;gap:8px}.gdot{width:12px;height:12px;border-radius:50%;display:inline-block}
+.tgmeta{margin:4px 0 6px;font-size:13.5px}
 /* Harjoituskerta taustana, harjoituskortti kelluu päällä */
 .kerta{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--ink) 3%,var(--bg)) 0 10px,var(--bg) 10px 20px);border:1px solid var(--line);border-radius:16px;padding:14px 14px 4px;margin-bottom:12px}
 .kerta.hero{border:2px solid var(--accent)}
@@ -248,6 +254,7 @@ table.mx td.click{cursor:pointer}
     <button data-view="etusivu" class="on">Etusivu</button>
     <button data-view="korit" class="hidden" id="navKorit">Korit</button>
     <button data-view="suoritteet">Suoritteet</button>
+    <button data-view="kryhmat">Kouluttajaryhmät</button>
     <button data-view="historia" class="hidden" id="navHist">Historia</button>
     <button data-view="admin" class="hidden" id="navAdmin">Ylläpito</button>
   </nav>
@@ -382,10 +389,10 @@ function filesBox(c){
 async function loadAll(){
   if(!S.token){ render(); return; }
   try{
-    const [st, su, rq, fl, vh] = await Promise.all([rpc("app_state"), rpc("app_signups").catch(()=>null), rpc("app_reqs").catch(()=>null), rpc("app_files").catch(()=>null),
-      rpc("app_plan",{p_practice:null}).catch(()=>null)]);
+    const [st, su, rq, fl, vh, tg] = await Promise.all([rpc("app_state"), rpc("app_signups").catch(()=>null), rpc("app_reqs").catch(()=>null), rpc("app_files").catch(()=>null),
+      rpc("app_plan",{p_practice:null}).catch(()=>null), rpc("app_training_groups").catch(()=>null)]);
     if(!st || typeof st!=="object" || !st.me) throw new Error("Palvelimen vastaus oli vajaa");
-    S.R = rq; S.files = fl; S.veh = vh ? vh.vehicles : [];
+    S.R = rq; S.files = fl; S.veh = vh ? vh.vehicles : []; S.tg = tg || {groups:[], members:[]};
     if(su){ S.signups=su.signups||[]; S.memberCount=su.member_count||0; }
     Object.assign(S, { me:st.me, today:st.today, settings:st.settings, groups:st.groups, seasons:st.seasons, practices:st.practices,
       cards:st.cards, log:st.log, members:st.members, loaded:true, invalid:false });
@@ -426,7 +433,7 @@ function render(){
     <button class="btn primary" type="submit">Kirjaudu</button></form><p id="loginMsg" class="err" style="margin:10px 0 0"></p></div>
     <div class="foot"><button data-act="privacy">Mitä tietoja tallennetaan</button></div>`; return; }
   if(!S.loaded){ $("#main").innerHTML = `<div class="empty">Ladataan…</div>`; return; }
-  const v = S.view==="korit" && can("ryhma") ? renderKorit() : S.view==="historia" && can("paa") ? renderHistoria() : S.view==="suoritteet" ? renderSuoritteet() : S.view==="admin" && can("paa") ? renderAdmin() : renderHome();
+  const v = S.view==="korit" && can("ryhma") ? renderKorit() : S.view==="historia" && can("paa") ? renderHistoria() : S.view==="suoritteet" ? renderSuoritteet() : S.view==="kryhmat" ? renderKRyhmat() : S.view==="admin" && can("paa") ? renderAdmin() : renderHome();
   const roleTxt = ((ROLES.find(r=>r[0]===S.me.role)||[])[1]||"Käyttäjä") + (S.me.role!=="paa"&&isRJ(S.me.id)?" · Ryhmänjohtaja":"");
   $("#main").innerHTML = v + `<div class="foot">Kirjautuneena: ${esc(S.me.name)} · ${esc(roleTxt)}${S.me.group_id?` · ${esc(gName(S.me.group_id))}`:""}<br>
     ${S.R?`<button data-act="person" data-id="${S.me.id}">Oma henkilökortti</button>·`:""}<button data-act="password">Vaihda salasana</button>·<button data-act="privacy">Mitä tietoja tallennetaan</button>·<button data-act="logout">Kirjaudu ulos</button></div>`;
@@ -640,6 +647,73 @@ function reqYears(){ const ys=new Set(RQ().requirements.map(r=>r.year)); ys.add(
 function defaultReqYear(){ const ys=RQ().requirements.map(r=>r.year); if(ys.includes(curYear())) return curYear(); return ys.length?Math.max(...ys):curYear(); }
 function reqBadges(cid){ const rs=reqsOfCard(cid); return rs.map(r=>`<span class="rb" title="Pakollinen suorite ${r.year}">✓ ${esc(r.name)} ${r.year}</span>`).join(" "); }
 function missingCount(r){ const ppl=RQ().people||[]; return ppl.filter(m=>applies(r,m.id) && !compOf(r.id,m.id)).length; }
+/* ---------- Kouluttajaryhmät ---------- */
+const tgOf = mid => ((S.tg&&S.tg.members||[]).find(x=>x.id===mid)||{}).group_id ?? null;
+const tgGroup = id => (S.tg&&S.tg.groups||[]).find(g=>g.id===id);
+const myTg = () => { const g=tgOf(S.me.id); return g!=null && tgGroup(g) ? g : null; };
+function renderKRyhmat(){
+  const ad=can("paa"), gs=S.tg.groups||[], ms=S.tg.members||[], sel=S.tgSel||"";
+  const nm=id=>((ms.find(x=>x.id===id))||{}).name||"–";
+  const chip=(m,g)=>{ const role = g&&g.leader_id===m.id?" (johtaja)":g&&g.deputy_id===m.id?" (varajohtaja)":"";
+    return `<span class="pchip ${m.id===S.me.id?"own":""} ${sel===m.id?"tgsel":""}" ${ad?`draggable="true" data-tgm="${m.id}" data-act="tgPick" data-m="${m.id}"`:""} ${m.id===S.me.id&&g?`style="--own:${esc(g.color)}"`:""}>${esc(m.name)}<span class="muted">${role}</span></span>`; };
+  const box=(g)=>{ const list=ms.filter(m=>(m.group_id??null)===(g?g.id:null));
+    if(!g && !ad) return "";
+    if(!g && !list.length) return ad?`<div class="rbox tgbox" data-gdrop="" data-act="tgDrop" data-g=""><div class="rt">Ei kouluttajaryhmää</div><span class="muted">Ei henkilöitä. Raahaa tähän poistaaksesi henkilön ryhmästä.</span></div>`:"";
+    const sorted=list.slice().sort((a,b)=>((g&&b.id===g.leader_id)-(g&&a.id===g.leader_id))||((g&&b.id===g.deputy_id)-(g&&a.id===g.deputy_id))||a.name.localeCompare(b.name,"fi"));
+    return `<div class="rbox tgbox ${g&&myTg()===g.id?"tgmine":""}" ${g?`style="border-color:${esc(g.color)}"`:""} ${ad?`data-gdrop="${g?g.id:""}" data-act="tgDrop" data-g="${g?g.id:""}"`:""}>
+      <div class="rt"><span class="gdot" style="background:${g?esc(g.color):"#999"}"></span><b>${g?esc(g.name):"Ei kouluttajaryhmää"}</b><span style="flex:1"></span><span class="muted">${list.length} hlö</span>
+        ${g&&ad?`<button class="btn small" data-act="tgEdit" data-id="${g.id}">Muokkaa</button>`:""}</div>
+      ${g?`<div class="tgmeta">${g.topic?`<div><b>Aihe:</b> ${esc(g.topic)}</div>`:""}<div class="muted">Ryhmänjohtaja: ${esc(g.leader_id?nm(g.leader_id):"–")} · Varajohtaja: ${esc(g.deputy_id?nm(g.deputy_id):"–")}</div></div>`:""}
+      <div>${sorted.map(m=>chip(m,g)).join("")||`<span class="muted">Ei jäseniä.</span>`}</div></div>`; };
+  return `<h2 class="vh">Kouluttajaryhmät</h2>
+    ${ad?`<div class="muted" style="margin-bottom:8px">Siirrä henkilö raahaamalla toiseen ryhmään, tai klikkaa henkilöä ja sitten ryhmää. Nimen, aiheen ja johtajat voit vaihtaa Muokkaa-napista.</div>`:""}
+    <div class="tggrid">${gs.map(box).join("")}${box(null)}</div>`;
+}
+function openTgEdit(id){
+  const g=tgGroup(id); if(!g) return; const ms=(S.tg.members||[]).filter(m=>m.group_id===id).sort((a,b)=>a.name.localeCompare(b.name,"fi"));
+  const opts=v=>`<option value="">–</option>`+ms.map(m=>`<option value="${m.id}" ${v===m.id?"selected":""}>${esc(m.name)}</option>`).join("");
+  openSheet(`<h2>Muokkaa kouluttajaryhmää</h2><form class="f" id="tgForm" data-id="${g.id}">
+    <label>Nimi<input name="name" required maxlength="40" value="${esc(g.name)}"></label>
+    <label>Aihe<textarea name="topic" maxlength="300" rows="3" placeholder="Esim. ryhmän vastuualue tai koulutusaihe">${esc(g.topic||"")}</textarea></label>
+    <label>Ryhmänjohtaja<select name="leader">${opts(g.leader_id)}</select></label>
+    <label>Varajohtaja<select name="deputy">${opts(g.deputy_id)}</select></label>
+    <div class="actions"><button type="button" class="btn" data-act="close">Peruuta</button><button class="btn primary">Tallenna</button></div></form>`);
+}
+/* Harjoituskerran yhteenveto tekstinä ulkoista raporttia varten */
+function exportText(p){
+  const c=p.card_id?C(p.card_id):null, pl=PL().pid===p.id?PL():{}, L=[], d=pd(p.date);
+  const nm=id=>plName(id), line=(k,v)=>{ if(v!=null&&String(v).trim()!=="") L.push(`${k}: ${String(v).trim()}`); };
+  L.push(`HARJOITUS ${WDL[d.getDay()]} ${d.getDate()}.${d.getMonth()+1}.${d.getFullYear()} klo ${fiTime(p.start)}–${fiTime(p.end)}`);
+  if(p.cancelled) L.push("PERUTTU");
+  line("Vastuutaho", p.group_id!=null?gName(p.group_id):"");
+  if(c){ line("Harjoitus", c.title); line("Paikka", c.location); line("Kesto", c.duration_min?c.duration_min+" min":""); }
+  else L.push("Harjoituskorttia ei ole valittu.");
+  line("Lisätieto", p.note);
+  if(c){ if(c.description){ L.push("", "Aihe ja kuvaus:", c.description.trim()); } if(c.goals){ L.push("", "Tavoitteet:", c.goals.trim()); } if(c.equipment){ L.push("", "Kalusto:", c.equipment.trim()); } }
+  const su=S.signups.filter(x=>x.practice_id===p.id), by=k=>su.filter(x=>x.status===k).map(x=>x.name).sort((a,b)=>a.localeCompare(b,"fi"));
+  L.push("", `Ilmoittautuneet: Kyllä ${by("kylla").length}, Ehkä ${by("ehka").length}, Ei ${by("ei").length}`);
+  if(by("kylla").length) L.push("Kyllä: "+by("kylla").join(", "));
+  if(pl.groups && pl.groups.some(g=>g.length)){ L.push("", "Ryhmäjako:");
+    pl.groups.forEach((g,i)=>{ if(i===pl.groups.length-1&&!g.length) return; L.push(`- ${i===pl.groups.length-1?"Kouluttajat":"Ryhmä "+(i+1)}: ${g.map(nm).join(", ")||"–"}`); }); }
+  if(pl.cars && pl.cars.some(x=>x.rj||x.c||(x.m||[]).some(Boolean))){ L.push("", "Autojako:");
+    pl.cars.forEach(x=>{ const v=vehById(x.v)||{name:"?"}, ps=[x.c?`C ${nm(x.c)}`:"", x.rj?`RJ ${nm(x.rj)}`:"", ...(x.m||[]).map((m,k)=>m?`${k+1} ${nm(m)}`:"")].filter(Boolean);
+      if(ps.length) L.push(`- ${v.name}: ${ps.join(", ")}`); }); }
+  if(c && S.R){ const rs=reqsOfCard(c.id).filter(r=>r.year===+p.date.slice(0,4));
+    if(rs.length){ L.push("", "Pakolliset suoritteet (merkitty tältä kerralta):");
+      rs.forEach(r=>{ const here=RQ().completions.filter(x=>x.req_id===r.id&&x.practice_id===p.id).map(x=>nm(x.member_id)).sort((a,b)=>a.localeCompare(b,"fi"));
+        L.push(`- ${reqLabel(r)} ${r.year}: ${here.length?here.join(", ")+` (${here.length})`:"ei merkintöjä"}`); }); } }
+  return L.join("\n");
+}
+async function openExport(pid){ const p=P(pid); if(!p) return; if(PL().pid!==pid) await loadPlan(pid);
+  openSheet(`<h2>Harjoitus tekstinä</h2><div class="muted" style="margin-bottom:8px">Kopioi yhteenveto ja liitä se raporttiin.</div>
+    <textarea id="exportTxt" rows="18" style="width:100%;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px" readonly>${esc(exportText(p))}</textarea>
+    <div class="actions"><button class="btn" data-act="close">Sulje</button><button class="btn primary" data-act="copyTxt">Kopioi</button></div>`); }
+async function tgMove(mid, gid){
+  const gv = gid===""||gid==null ? null : +gid; S.tgSel="";
+  if(tgOf(mid)===gv){ render(); return; }
+  try{ await act("app_set_member_group",{p_member:mid,p_group:gv},"Ryhmä vaihdettu"); }catch(_){ render(); }
+}
+
 function renderSuoritteet(){
   if(!S.R) return `<div class="narrow"><div class="empty">Suoritteet eivät ole vielä käytössä (tietokantapäivitys puuttuu).</div></div>`;
   if(S.f.ryear==null) S.f.ryear=defaultReqYear();
@@ -726,7 +800,8 @@ const plMissing = (p, mid) => plReqs(p).filter(r=>applies(r,mid) && !compOf(r.id
 function plChip(p, mid, rm){
   const miss = can("ryhma") ? plMissing(p, mid) : [];
   const tags = (plRJ(mid)?" ★":"") + (hasC(mid)?" C":"");
-  return `<span class="pchip ${plYes(p).includes(mid)?"yes":""}" ${can("ryhma")?`draggable="true" data-person="${mid}"`:""}
+  const own = myTg()!=null && tgOf(mid)===myTg();
+  return `<span class="pchip ${plYes(p).includes(mid)?"yes":""} ${own?"own":""}" ${own?`style="--own:${esc(tgGroup(myTg()).color)}"`:""} ${can("ryhma")?`draggable="true" data-person="${mid}"`:""}
     title="${miss.length?"Puuttuu: "+esc(miss.map(r=>r.name).join(", ")):""}">${esc(plName(mid))}<b class="muted" style="font-weight:600">${tags}</b>${miss.length?` <span style="color:#c62828">●</span>`:""}${rm&&can("ryhma")?` <span class="plx" data-act="plRm" data-rm="${rm}" data-m="${mid}" title="Poista">✕</span>`:""}</span>`;
 }
 function plUsed(kind){ const pl=PL(); const s=new Set();
@@ -741,11 +816,11 @@ function planBoxHtml(p){
   if(ed) h += `<div class="plbtns"><button class="btn small" data-act="plAutoG" data-id="${p.id}">Jaa ryhmiin automaattisesti</button><button class="btn small" data-act="plManG" data-id="${p.id}">Jaa ryhmiin manuaalisesti</button>
     <button class="btn small" data-act="plAutoC" data-id="${p.id}">Jaa autoihin automaattisesti</button><button class="btn small" data-act="plManC" data-id="${p.id}">Jaa autoihin manuaalisesti</button></div>
     ${(pl.vehicles||[]).length?`<div class="plveh"><span class="muted">Käytössä olevat autot:</span>${(()=>{ const sel=plSelVeh().map(v=>v.id); return pl.vehicles.map(v=>`<button class="vtog ${sel.includes(v.id)?"on":""}" data-act="plVeh" data-v="${v.id}" data-id="${p.id}" aria-pressed="${sel.includes(v.id)}">${sel.includes(v.id)?"✓ ":""}${esc(v.name)}</button>`).join(""); })()}</div>`:""}
-    <div class="muted" style="margin:4px 0 6px">Jako tehdään Kyllä-ilmoittautuneista. ★ = ryhmänjohtaja, C = C-kortti, <span style="color:#c62828">●</span> = pakollinen suorite puuttuu.${pl.groups||pl.cars?" Valitse kohde ja klikkaa henkilöä tai raahaa henkilö paikalleen.":""}</div>`;
+    <div class="muted" style="margin:4px 0 6px">Jako tehdään Kyllä-ilmoittautuneista. ★ = ryhmänjohtaja, C = C-kortti, <span style="color:#c62828">●</span> = pakollinen suorite puuttuu${myTg()!=null?`, <span class="pchip own" style="--own:${esc(tgGroup(myTg()).color)};padding:0 6px;margin:0;cursor:default">korostus</span> = oma kouluttajaryhmä`:""}.${pl.groups||pl.cars?" Valitse kohde ja klikkaa henkilöä tai raahaa henkilö paikalleen.":""}</div>`;
   const tgt = S.plTarget||"";
   if(pl.groups){
     h += `<div class="plhead"><b>Ryhmät</b><span style="flex:1"></span>${ed?`<button class="btn small ghost" data-act="plClear" data-k="groups" data-id="${p.id}">Tyhjennä</button>`:""}</div><div class="plgrid">`;
-    h += pl.groups.map((g,i)=>`<div class="rbox plbox ${tgt==="g:"+i?"pltgt":""}" ${ed?`data-pdrop="g:${i}" data-act="plTgt" data-t="g:${i}"`:""}><div class="rt">Ryhmä ${i+1}<span style="flex:1"></span><span class="muted">${g.length} hlö · ★ ${g.filter(plRJ).length}</span></div>
+    h += pl.groups.map((g,i)=>`<div class="rbox plbox ${tgt==="g:"+i?"pltgt":""} ${i===pl.groups.length-1?"pltr":""}" ${ed?`data-pdrop="g:${i}" data-act="plTgt" data-t="g:${i}"`:""}><div class="rt">${i===pl.groups.length-1?"Kouluttajat":"Ryhmä "+(i+1)}<span style="flex:1"></span><span class="muted">${g.length} hlö · ★ ${g.filter(plRJ).length}</span></div>${i===pl.groups.length-1&&!g.length?`<span class="muted">Raahaa tähän kouluttajina toimivat, jotka eivät osallistu ryhmiin.</span>`:""}
       ${g.map(m=>plChip(p,m,ed?"g:"+i:"")).join("")||`<span class="muted">Tyhjä</span>`}</div>`).join("");
     h += `</div>`;
   }
@@ -775,7 +850,7 @@ function planPeopleHtml(p){
   const used = act ? plUsed(kind) : new Set(), yes=plYes(p);
   const chip = m => act ? `<span data-act="plAdd" data-m="${m}" ${used.has(m)?`style="opacity:.45" title="Jo jaettu"`:""}>${plChip(p,m,"")}</span>` : plChip(p,m,"");
   const byName=(a,b)=>plName(a).localeCompare(plName(b),"fi");
-  const tgtTxt = !tgt ? "" : tgt.startsWith("g:") ? "Ryhmä "+(+tgt.split(":")[1]+1)
+  const tgtTxt = !tgt ? "" : tgt.startsWith("g:") ? (+tgt.split(":")[1]===plTrIdx()?"Kouluttajat":"Ryhmä "+(+tgt.split(":")[1]+1))
     : (vehById(pl.cars[+tgt.split(":")[1]].v)||{}).name+" "+(({rj:"ryhmänjohtaja",c:"C-kuljettaja",m:"vapaa paikka"})[tgt.split(":")[2]]||"paikka "+tgt.split(":")[2].slice(1));
   let h = `<div class="plphead"><b>Henkilöt</b><span class="muted">${act?(tgt?`Valittu: <b>${esc(tgtTxt)}</b>`:"Valitse ensin ryhmä tai auton paikka"):"Raahaa suorittaneet Suoritteiden kirjaaminen -laatikkoon."}</span></div>`;
   h += `<div class="rbox" ${act?`data-pdrop="pool"`:""}><div class="rt">Ilmoittautuneet (Kyllä)<span style="flex:1"></span><span class="muted">${yes.length}</span></div>
@@ -789,14 +864,20 @@ function planPeopleHtml(p){
 }
 const plAct = pp => pp.classList.toggle("act", !!(PL().groups||PL().cars));
 async function loadPlan(pid){
-  try{ const r = await rpc("app_plan",{p_practice:pid}); S.plan = {...r, pid}; }catch(e){ S.plan = {pid, vehicles:[], groups:null, cars:null}; }
+  try{ const r = await rpc("app_plan",{p_practice:pid}); S.plan = {...r, pid}; plNormGroups(S.plan); }catch(e){ S.plan = {pid, vehicles:[], groups:null, cars:null}; }
   const box=$("#planBox"); if(box && box.dataset.p===pid){ box.innerHTML = planBoxHtml(P(pid)); const pp=$("#planPeople"); if(pp){ pp.innerHTML = planPeopleHtml(P(pid)); plAct(pp); } }
 }
 function rePlan(pid){ const box=$("#planBox"); if(!box) return;
   box.innerHTML = planBoxHtml(P(pid));
   const pp=$("#planPeople"); if(!pp) return; const st=pp.scrollTop, op=[...pp.querySelectorAll("details")].map(d=>d.open);
   pp.innerHTML = planPeopleHtml(P(pid)); plAct(pp); pp.scrollTop=st; pp.querySelectorAll("details").forEach((d,i)=>{ if(op[i]) d.open=true; }); }
-async function savePlan(pid, kind){ try{ await rpc("app_save_plan",{p_practice:pid,p_kind:kind,p_data:PL()[kind]||null}); }catch(e){ toast(e.message||"Tallennus epäonnistui"); await loadPlan(pid); } }
+/* Ryhmäjaossa viimeinen ryhmä on aina Kouluttajat; tietokannassa se tallennetaan muodossa {"kouluttajat":[...]}. */
+function plNormGroups(pl){ if(!Array.isArray(pl.groups)) return;
+  const last=pl.groups[pl.groups.length-1];
+  if(last && !Array.isArray(last)) pl.groups=pl.groups.slice(0,-1).concat([last.kouluttajat||[]]); else pl.groups=pl.groups.concat([[]]); }
+const plTrIdx = () => (PL().groups||[]).length-1;
+const plGroupsOut = g => g ? g.slice(0,-1).concat([{kouluttajat:g[g.length-1]||[]}]) : null;
+async function savePlan(pid, kind){ try{ const d=PL()[kind]||null; await rpc("app_save_plan",{p_practice:pid,p_kind:kind,p_data:kind==="groups"?plGroupsOut(d):d}); }catch(e){ toast(e.message||"Tallennus epäonnistui"); await loadPlan(pid); } }
 function askCount(def){ const v=prompt("Montako ryhmää?", String(def||2)); if(v===null) return 0; const n=parseInt(v,10); if(!(n>=1&&n<=20)){ toast("Anna luku 1–20"); return 0; } return n; }
 /* Automaattinen ryhmäjako: ryhmänjohtajat ensin tasan, sitten suoritteen puuttujat, sitten muut – aina pienimpään ryhmään. */
 function autoGroups(p, n){
@@ -954,7 +1035,7 @@ function openPractice(id){
   const panel = can("ryhma") && !p.cancelled;
   openSheet(`<div class="psheet ${panel?"haspanel":""}"><div>${left}</div><div id="planBox" class="plan" data-p="${p.id}">${planBoxHtml(p)}</div>
     ${panel?`<div id="planPeople" class="plpeople">${planPeopleHtml(p)}</div>`:""}<div class="pcol">${right}</div></div>
-    <div class="actions" style="margin-top:12px"><button class="btn" data-act="close">Sulje</button></div>`);
+    <div class="actions" style="margin-top:12px">${can("ryhma")?`<button class="btn" data-act="exportTxt" data-id="${p.id}">Vie tekstinä</button>`:""}<button class="btn" data-act="close">Sulje</button></div>`);
   if(PL().pid!==p.id) S.plTarget=""; loadPlan(p.id);
 }
 function eligibleCards(p){
@@ -1188,12 +1269,12 @@ document.addEventListener("click", async e=>{
   const a = el.dataset.act, id = el.dataset.id;
   if(a==="close"){ closeSheet(); }
   else if(a==="retry"){ e.preventDefault(); S.retries=0; $("#status").textContent="yhdistetään…"; loadAll(); }
-  else if(a==="plAutoG"){ const p=P(id); const n=askCount((PL().groups||[]).length||2); if(!n) return;
+  else if(a==="plAutoG"){ const p=P(id); const n=askCount(Math.max(1,(PL().groups||[]).length-1)||2); if(!n) return;
     if(!plYes(p).length) toast("Kukaan ei ole vielä ilmoittautunut Kyllä – ryhmät luotiin tyhjinä");
-    PL().groups=autoGroups(p,n); S.plTarget=""; rePlan(id); await savePlan(id,"groups"); }
-  else if(a==="plManG"){ const n=askCount((PL().groups||[]).length||2); if(!n) return;
+    PL().groups=autoGroups(p,n).concat([[]]); S.plTarget=""; rePlan(id); await savePlan(id,"groups"); }
+  else if(a==="plManG"){ const n=askCount(Math.max(1,(PL().groups||[]).length-1)||2); if(!n) return;
     if(PL().groups && PL().groups.some(g=>g.length) && !confirm("Korvataanko nykyinen ryhmäjako tyhjillä ryhmillä?")) return;
-    PL().groups=Array.from({length:n},()=>[]); S.plTarget="g:0"; rePlan(id); await savePlan(id,"groups"); }
+    PL().groups=Array.from({length:n+1},()=>[]); S.plTarget="g:0"; rePlan(id); await savePlan(id,"groups"); }
   else if(a==="plAutoC"){ const p=P(id); if(!(PL().vehicles||[]).length){ toast("Ajoneuvoja ei ole määritelty (Ylläpito)"); return; }
     if(!plSelVeh().length){ toast("Valitse ensin käytössä olevat autot"); return; }
     if(PL().cars && !confirm("Korvataanko nykyinen autojako?")) return;
@@ -1216,6 +1297,11 @@ document.addEventListener("click", async e=>{
         S.plTarget=""; rePlan(id); await savePlan(id,"cars"); return; }
     }
     rePlan(id); }
+  else if(a==="tgPick"){ e.stopPropagation(); S.tgSel = S.tgSel===el.dataset.m ? "" : el.dataset.m; render(); }
+  else if(a==="tgDrop"){ if(!S.tgSel) return; await tgMove(S.tgSel, el.dataset.g); }
+  else if(a==="tgEdit"){ e.stopPropagation(); openTgEdit(+id); }
+  else if(a==="exportTxt"){ openExport(id); }
+  else if(a==="copyTxt"){ const t=$("#exportTxt"); try{ await navigator.clipboard.writeText(t.value); toast("Kopioitu leikepöydälle"); }catch(_){ t.select(); document.execCommand("copy"); toast("Kopioitu"); } }
   else if(a==="plClear"){ if(!confirm(el.dataset.k==="groups"?"Tyhjennetäänkö ryhmäjako?":"Tyhjennetäänkö autojako?")) return; PL()[el.dataset.k]=null; S.plTarget=""; rePlan(id); await savePlan(id, el.dataset.k); }
   else if(a==="plTgt"){ if(e.target.closest("[data-act=plRm]")) return; S.plTarget=el.dataset.t; rePlan(PL().pid); }
   else if(a==="plAdd"){ if(!S.plTarget){ toast("Valitse ensin ryhmä tai auton paikka"); return; } const k=plPlace(S.plTarget, el.dataset.m); if(!k) return; rePlan(PL().pid); await savePlan(PL().pid,k); }
@@ -1320,6 +1406,8 @@ document.addEventListener("submit", async e=>{
   else if(f.id==="addPForm"){
     try{ const id=await act("app_add_practice",{p_date:dV(f.date),p_start:S.settings.default_start,p_end:S.settings.default_end,p_group:f.group.value?+f.group.value:null,p_note:f.note.value},"Harjoituskerta lisätty"); openPractice(id); }catch(_){}
   }
+  else if(f.id==="tgForm"){
+    try{ await act("app_save_training_group",{p_id:+f.dataset.id,p_name:f.name.value,p_topic:f.topic.value,p_leader:f.leader.value||null,p_deputy:f.deputy.value||null},"Tallennettu"); closeSheet(); }catch(_){} }
   else if(f.id==="cardForm"){
     const c = f.dataset.id ? C(f.dataset.id) : null;
     const basket = f.basket ? (f.basket.value?+f.basket.value:null) : (c?c.basket:null);
@@ -1392,11 +1480,14 @@ document.addEventListener("submit", async e=>{
   }
 });
 /* Raahaus tietokoneella: kortti kerran päälle */
-document.addEventListener("dragstart", e=>{ const pc=e.target.closest&&e.target.closest("[data-person]"); if(pc){ e.dataTransfer.setData("text/person", pc.dataset.person); return; }
+document.addEventListener("dragstart", e=>{ const tm=e.target.closest&&e.target.closest("[data-tgm]"); if(tm){ e.dataTransfer.setData("text/tgm", tm.dataset.tgm); return; }
+  const pc=e.target.closest&&e.target.closest("[data-person]"); if(pc){ e.dataTransfer.setData("text/person", pc.dataset.person); return; }
   const c=e.target.closest&&e.target.closest("[data-drag]"); if(c){ e.dataTransfer.setData("text/plain", c.dataset.drag); e.dataTransfer.effectAllowed="move"; } });
-document.addEventListener("dragover", e=>{ const pd=e.target.closest&&e.target.closest("[data-pdrop]"); if(pd){ e.preventDefault(); document.querySelectorAll(".drop").forEach(x=>x!==pd&&x.classList.remove("drop")); pd.classList.add("drop"); return; } const rb=e.target.closest&&e.target.closest("[data-rdrop]"); if(rb){ e.preventDefault(); rb.classList.add("drop"); return; } const t=e.target.closest&&e.target.closest("[data-drop]"); if(t){ e.preventDefault(); document.querySelectorAll(".drop").forEach(x=>x!==t&&x.classList.remove("drop")); t.classList.add("drop"); } });
+document.addEventListener("dragover", e=>{ const gd=e.target.closest&&e.target.closest("[data-gdrop]"); if(gd){ e.preventDefault(); document.querySelectorAll(".drop").forEach(x=>x!==gd&&x.classList.remove("drop")); gd.classList.add("drop"); return; } const pd=e.target.closest&&e.target.closest("[data-pdrop]"); if(pd){ e.preventDefault(); document.querySelectorAll(".drop").forEach(x=>x!==pd&&x.classList.remove("drop")); pd.classList.add("drop"); return; } const rb=e.target.closest&&e.target.closest("[data-rdrop]"); if(rb){ e.preventDefault(); rb.classList.add("drop"); return; } const t=e.target.closest&&e.target.closest("[data-drop]"); if(t){ e.preventDefault(); document.querySelectorAll(".drop").forEach(x=>x!==t&&x.classList.remove("drop")); t.classList.add("drop"); } });
 document.addEventListener("dragleave", e=>{ const pd=e.target.closest&&e.target.closest("[data-pdrop]"); if(pd && !pd.contains(e.relatedTarget)) pd.classList.remove("drop"); const rb=e.target.closest&&e.target.closest("[data-rdrop]"); if(rb && !rb.contains(e.relatedTarget)) rb.classList.remove("drop"); const t=e.target.closest&&e.target.closest("[data-drop]"); if(t && !t.contains(e.relatedTarget)) t.classList.remove("drop"); });
-document.addEventListener("drop", async e=>{ const pd=e.target.closest&&e.target.closest("[data-pdrop]");
+document.addEventListener("drop", async e=>{ const gd=e.target.closest&&e.target.closest("[data-gdrop]");
+  if(gd){ e.preventDefault(); gd.classList.remove("drop"); const mid=e.dataTransfer.getData("text/tgm"); if(mid) await tgMove(mid, gd.dataset.gdrop); return; }
+  const pd=e.target.closest&&e.target.closest("[data-pdrop]");
   if(pd){ e.preventDefault(); pd.classList.remove("drop"); const mid=e.dataTransfer.getData("text/person"); if(!mid) return; const t=pd.dataset.pdrop;
     if(t==="pool"){ const k=S.plTarget&&S.plTarget.startsWith("c:")?"cars":"groups"; const pl=PL(); if(k==="groups") (pl.groups||[]).forEach((g,j)=>pl.groups[j]=g.filter(m=>m!==mid));
       else (pl.cars||[]).forEach(c=>plClearCar(c,mid)); rePlan(pl.pid); await savePlan(pl.pid,k); return; }
