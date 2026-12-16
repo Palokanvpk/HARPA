@@ -206,6 +206,9 @@ table.mx td.click{cursor:pointer}
 .frow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:3px 0}
 .pchip.done{border-color:var(--ok);color:var(--ok);cursor:pointer}
 .pchip.yes{border-color:var(--ok)}
+.viewas{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;margin:18px 0 0;font-size:13.5px;color:var(--muted)}
+.viewas.on{position:sticky;top:0;z-index:5;margin:0 0 12px;padding:8px 12px;border-radius:10px;background:#fff3cd;color:#5c4400;border:1px solid #e0c36a}
+.viewas .seg{display:inline-flex}
 .dwrap{position:relative;display:flex;gap:6px;align-items:stretch}.dwrap>input[data-kind]{flex:1;min-width:0}
 .calbtn{flex:none;width:42px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);cursor:pointer;display:flex;align-items:center;justify-content:center}
 .calbtn:hover{border-color:var(--accent);color:var(--accent)}
@@ -297,7 +300,11 @@ const daysTo = s => Math.round((pd(s)-pd(S.today))/86400000);
 const isRJ = mid => !!(S.R && S.R.quals && S.R.quals.some(q=>q.name==="Ryhmänjohtaja" && S.R.member_quals.some(x=>x.member_id===mid&&x.qual_id===q.id)));
 /* Ryhmänjohtaja muokkaa vain avoimen korin ja oman ryhmänsä korin kortteja */
 const canEditCard = c => !!c && (can("paa") || (can("ryhma") && (c.basket==null || c.basket===S.me.group_id)));
-const can = r => !!S.me && (r==="ryhma" ? (S.me.role==="paa" || isRJ(S.me.id)) : S.me.role===r);
+/* Ylläpitäjän roolinäkymä: S.viewAs = "rj" (ryhmänjohtaja) tai "kayttaja"; vaikuttaa vain siihen, mitä sivulla näytetään. */
+const realAdmin = () => !!S.me && S.me.role==="paa";
+const can = r => { if(!S.me) return false;
+  if(realAdmin() && S.viewAs) return r==="ryhma" ? S.viewAs==="rj" : false;
+  return r==="ryhma" ? (S.me.role==="paa" || isRJ(S.me.id)) : S.me.role===r; };
 const G = id => S.groups.find(g=>g.id===id);
 const gName = id => id==null ? "Avoin kori" : (G(id)||{}).name || "–";
 const gBadge = id => { const g=G(id); return g ? `<span class="gb" style="background:${esc(g.color)}">${esc(g.name)}</span>` : `<span class="gb" style="background:#8a8780">Ei vastuutahoa</span>`; };
@@ -440,7 +447,9 @@ function render(){
   if(!S.loaded){ $("#main").innerHTML = `<div class="empty">Ladataan…</div>`; return; }
   const v = S.view==="korit" && can("ryhma") ? renderKorit() : S.view==="historia" && can("paa") ? renderHistoria() : S.view==="suoritteet" ? renderSuoritteet() : S.view==="kryhmat" ? renderKRyhmat() : S.view==="admin" && can("paa") ? renderAdmin() : renderHome();
   const roleTxt = ((ROLES.find(r=>r[0]===S.me.role)||[])[1]||"Käyttäjä") + (S.me.role!=="paa"&&isRJ(S.me.id)?" · Ryhmänjohtaja":"");
-  $("#main").innerHTML = v + `<div class="foot">Kirjautuneena: ${esc(S.me.name)} · ${esc(roleTxt)}${S.me.group_id?` · ${esc(gName(S.me.group_id))}`:""}<br>
+  const viewBar = realAdmin() ? `<div class="viewas ${S.viewAs?"on":""}"><span>${S.viewAs?`<b>Esikatselu: ${S.viewAs==="rj"?"ryhmänjohtaja":"käyttäjä"}</b> – näet sivun tämän roolin silmin. Tallennukset tehdään silti ylläpitäjän oikeuksin.`:"Näytä sivu roolissa:"}</span>
+    <span class="seg">${[["","Ylläpitäjä"],["rj","Ryhmänjohtaja"],["kayttaja","Käyttäjä"]].map(([k,l])=>`<button class="${(S.viewAs||"")===k?"on":""}" data-act="viewAs" data-v="${k}">${l}</button>`).join("")}</span></div>` : "";
+  $("#main").innerHTML = (S.viewAs&&realAdmin()?viewBar:"") + v + (S.viewAs?"":viewBar) + `<div class="foot">Kirjautuneena: ${esc(S.me.name)} · ${esc(roleTxt)}${S.me.group_id?` · ${esc(gName(S.me.group_id))}`:""}<br>
     ${S.R?`<button data-act="person" data-id="${S.me.id}">Oma henkilökortti</button>·`:""}<button data-act="password">Vaihda salasana</button>·<button data-act="privacy">Mitä tietoja tallennetaan</button>·<button data-act="logout">Kirjaudu ulos</button><br><button data-act="changes">Versio ${esc(verTxt())} · Muutoshistoria</button></div>`;
 }
 const verTxt = () => typeof VERSIO==="string" ? VERSIO : "–";
@@ -610,7 +619,7 @@ function condText(r){ const a=r.cond_req!=null&&reqById(r.cond_req), ns=(r.cond_
   const parts=[]; if(a) parts.push(`${a.name} on pakollinen`); if(ns.length) parts.push(`${ns.join(" ja ")} ${ns.length>1?"eivät ole":"ei ole"} pakollisia`);
   return parts.length?`Pakollinen vain, kun ${parts.join(" mutta ")}.`:""; }
 /* Suoritukset tulevat uusin ensin: compOf = uusin, compsOf = kaikki */
-const seeAll = () => S.R ? (S.R.see_all ?? can("ryhma")) : false;
+const seeAll = () => S.R ? (realAdmin()&&S.viewAs ? can("ryhma") : (S.R.see_all ?? can("ryhma"))) : false;
 const compOf = (rid, mid) => RQ().completions.find(x=>x.req_id===rid && x.member_id===mid);
 const compsOf = (rid, mid) => RQ().completions.filter(x=>x.req_id===rid && x.member_id===mid);
 const dm = iso => { const d=pd(iso); return `${d.getDate()}.${d.getMonth()+1}.`; };
@@ -1326,6 +1335,7 @@ document.addEventListener("click", async e=>{
   else if(a==="tgDrop"){ if(!S.tgSel) return; await tgMove(S.tgSel, el.dataset.g); }
   else if(a==="tgEdit"){ e.stopPropagation(); openTgEdit(+id); }
   else if(a==="changes"){ openChanges(); }
+  else if(a==="viewAs"){ S.viewAs = el.dataset.v || null; if(S.viewAs && (S.view==="admin"||S.view==="historia"||(S.view==="korit"&&S.viewAs!=="rj"))) S.view="etusivu"; window.scrollTo(0,0); render(); }
   else if(a==="cal"){ const w=el.closest(".dwrap"), t=w.querySelector("[data-kind=date]"), dp=w.querySelector(".dpick"); const iso=parseDate(t.value); if(iso) dp.value=iso;
     try{ dp.showPicker(); }catch(_){ dp.style.pointerEvents="auto"; dp.focus(); dp.click(); } }
   else if(a==="ownComp"){ openOwnComp(); }
