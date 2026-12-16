@@ -13,5 +13,6 @@ const MUUTOKSET = [
   { d: "14.12.2026", t: "Harjoituskerran peruminen vain ylläpitäjälle, salasanan vaihto kysyy vanhan salasanan, ryhmänjohtaja muokkaa vain avoimen ja oman ryhmän kortteja." },
   { d: "15.12.2026", t: "Kouluttajaryhmät-välilehti (aihe, johtajat, jäsenet), Kouluttajat-ryhmä suunnitteluun, oman ryhmän korostus ja harjoituksen vienti tekstinä." },
   { d: "15.12.2026", t: "Versionumero ja muutoshistoria alaosan valikkoon." },
+  { d: "16.12.2026", t: "Oma osoite: HARPA löytyy osoitteesta harpa.palokanvpk.fi." },
 ];
 const VERSIO = `0.9.${MUUTOKSET.length - 1}-beta`;
