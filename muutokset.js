@@ -14,5 +14,6 @@ const MUUTOKSET = [
   { d: "15.12.2026", t: "Kouluttajaryhmät-välilehti (aihe, johtajat, jäsenet), Kouluttajat-ryhmä suunnitteluun, oman ryhmän korostus ja harjoituksen vienti tekstinä." },
   { d: "15.12.2026", t: "Versionumero ja muutoshistoria alaosan valikkoon." },
   { d: "16.12.2026", t: "Oma osoite: HARPA löytyy osoitteesta harpa.palokanvpk.fi." },
+  { d: "16.12.2026", t: "Oman, palokunnan ulkopuolisen suorituksen lisääminen omiin suorituksiin sekä kalenterinappi päivämääräkenttiin." },
 ];
 const VERSIO = `0.9.${MUUTOKSET.length - 1}-beta`;
