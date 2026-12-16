@@ -206,6 +206,10 @@ table.mx td.click{cursor:pointer}
 .frow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:3px 0}
 .pchip.done{border-color:var(--ok);color:var(--ok);cursor:pointer}
 .pchip.yes{border-color:var(--ok)}
+.dwrap{position:relative;display:flex;gap:6px;align-items:stretch}.dwrap>input[data-kind]{flex:1;min-width:0}
+.calbtn{flex:none;width:42px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);cursor:pointer;display:flex;align-items:center;justify-content:center}
+.calbtn:hover{border-color:var(--accent);color:var(--accent)}
+.dpick{position:absolute;right:0;bottom:0;width:42px;height:100%;opacity:0;pointer-events:none;border:0;padding:0}
 .pchip.own{background:color-mix(in srgb,var(--own,#1565c0) 22%,var(--card));font-weight:700}
 .pchip.tgsel{outline:2px solid var(--info)}
 .tggrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px}
@@ -314,7 +318,7 @@ function parseDate(v){ const m=String(v||"").trim().match(/^(\d{1,2})[.\/-](\d{1
   let [_,d,mo,y]=m; if(y.length===2) y="20"+y; const dt=new Date(+y,+mo-1,+d); if(dt.getMonth()!==+mo-1||dt.getDate()!==+d) return null; return iso(dt); }
 function parseTime(v){ const m=String(v||"").trim().match(/^(\d{1,2})(?:[.:](\d{2}))?$/); if(!m) return null; const h=+m[1], mi=+(m[2]||0);
   if(h>23||mi>59) return null; return `${String(h).padStart(2,"0")}:${String(mi).padStart(2,"0")}`; }
-const dIn = (name, isoV, attrs="") => `<input name="${name}" data-kind="date" inputmode="decimal" placeholder="pp.kk.vvvv" autocomplete="off" value="${esc(fiDate(isoV))}" ${attrs}>`;
+const dIn = (name, isoV, attrs="", lim={}) => `<span class="dwrap"><input name="${name}" data-kind="date" inputmode="decimal" placeholder="pp.kk.vvvv" autocomplete="off" value="${esc(fiDate(isoV))}" ${attrs}><button type="button" class="calbtn" data-act="cal" title="Valitse kalenterista" aria-label="Valitse päivä kalenterista"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 10h18M8 3v4M16 3v4" stroke="currentColor" stroke-width="2"/></svg></button><input type="date" class="dpick" tabindex="-1" aria-hidden="true" ${lim.min?`min="${lim.min}"`:""} ${lim.max?`max="${lim.max}"`:""}></span>`;
 const tIn = (name, t, attrs="") => `<input name="${name}" data-kind="time" inputmode="decimal" placeholder="hh.mm" autocomplete="off" value="${esc(fiTime(t))}" ${attrs}>`;
 const dV = el => parseDate(el.value);
 const tV = el => el.value.trim() ? parseTime(el.value) : "";
@@ -645,7 +649,7 @@ function openPerson(mid){
     ${ex.length?`<div class="muted" style="margin-top:6px">Ei pakollisia: ${esc(ex.join(", "))}.</div>`:""}
     <h3>Kaikki suoritukset (${all.length})</h3>
     ${can("paa")?`<div class="bar"><button class="btn" data-act="addComp" data-m="${mid}">+ Kirjaa suoritus</button></div>`:""}
-    ${compRows(all,false)}
+    ${compRows(all,false)}${mid===S.me.id?ownBtn():""}
     <div class="actions" style="margin-top:12px"><button class="btn" data-act="close">Sulje</button></div>`);
 }
 const reqLabel = r => `${r.name}${r.qual_id?` (${qualName(r.qual_id)})`:""}`;
@@ -732,7 +736,7 @@ function renderSuoritteet(){
     const mine=RQ().completions.filter(c=>c.member_id===S.me.id && reqs.some(r=>r.id===c.req_id));
     h += `<div class="group">Omat suoritukset ${y}</div>${mxTable(reqs,[personOf(S.me.id)],false)}
       <div class="muted" style="margin:6px 2px 0">Vihreä = suoritettu (uusin päivä), punainen = puuttuu, harmaa = ei pakollinen sinulle.</div>
-      <div class="group">Kaikki suoritukset ${y} (${mine.length})</div>${compRows(mine,false)}`;
+      <div class="group">Kaikki suoritukset ${y} (${mine.length})</div>${compRows(mine,false)}${ownBtn()}`;
     return h;
   }
   const qf=S.f.rqual; const shown = reqs.filter(r=>!qf || String(r.qual_id??"kaikki")===qf);
@@ -741,7 +745,7 @@ function renderSuoritteet(){
     ${usedQ.map(q=>`<button class="chip ${qf===String(q.id)?"on":""}" data-act="rqual" data-v="${q.id}">${esc(q.name)}</button>`).join("")}</div>`;
   const ppl=RQ().people||[];
   h += `<div class="muted" style="margin:0 2px 6px">Vihreä = suoritettu (uusin päivä, ×2 = useita suorituksia), punainen = puuttuu, harmaa = ei pakollinen. Nimestä aukeaa henkilökortti, jossa näkyvät kaikki suoritukset. ${can("paa")?"Tyhjästä ruudusta voit kirjata suorituksen haluamallesi päivälle.":"Tyhjästä ruudusta voit merkitä suorituksen tälle päivälle."}</div>
-    ${mxTable(shown,ppl,can("ryhma"))}`;
+    ${mxTable(shown,ppl,can("ryhma"))}${ownBtn()}`;
   if(can("paa")) h += compLogHtml(reqs);
   return h;
 }
@@ -771,6 +775,20 @@ function openAddComp(rid, mid){
     <p class="err" id="compErr"></p>
     <div class="actions"><button type="button" class="btn ghost" data-act="close">Peruuta</button><button class="btn primary">Tallenna</button></div></form>`);
 }
+/* Oma, palokunnan ulkopuolinen suoritus (kuka tahansa itselleen, kuluva vuosi) */
+function openOwnComp(){
+  const y=curYear(), reqs=RQ().requirements.filter(r=>r.year===y);
+  if(!reqs.length){ toast(`Vuodelle ${y} ei ole suoritteita, joten omaa suoritusta ei voi vielä kirjata.`); return; }
+  openSheet(`<h2>Lisää oma suoritus (${y})</h2><div class="muted" style="margin-bottom:8px">Palokunnan ulkopuolella tehty suoritus, esim. kurssilla, toisessa palokunnassa tai työelämässä. Päivän on oltava kuluvalta vuodelta.</div>
+    <form class="f" id="ownCompForm"><div class="two"><label>Henkilö<input value="${esc(S.me.name)}" disabled></label>
+    <label>Suorite<select name="r" required><option value="">–</option>${reqs.map(r=>`<option value="${r.id}">${esc(reqLabel(r))}</option>`).join("")}</select></label></div>
+    <label>Päivä${dIn("date",S.today,"required",{min:`${y}-01-01`,max:S.today})}</label>
+    <label>Missä suoritus on tehty?<input name="place" required maxlength="250" placeholder="Esim. kurssi, toinen palokunta tai työelämä"></label>
+    <label class="check"><input type="checkbox" name="ok" required> Vahvistan, että olen tehnyt kyseisen suorituksen hyväksytysti ja voin toimittaa siitä erillisestä pyynnöstä tositteen tarvittaessa.</label>
+    <p class="err" id="ownErr"></p>
+    <div class="actions"><button type="button" class="btn ghost" data-act="close">Peruuta</button><button class="btn primary">Tallenna</button></div></form>`);
+}
+const ownBtn = () => `<div class="bar" style="margin-top:8px"><button class="btn" data-act="ownComp">+ Lisää oma suoritus (palokunnan ulkopuolella)</button></div>`;
 function practiceReqBox(p){
   if(p.cancelled||!can("ryhma")) return "";
   const c=p.card_id?C(p.card_id):null;
@@ -1308,6 +1326,9 @@ document.addEventListener("click", async e=>{
   else if(a==="tgDrop"){ if(!S.tgSel) return; await tgMove(S.tgSel, el.dataset.g); }
   else if(a==="tgEdit"){ e.stopPropagation(); openTgEdit(+id); }
   else if(a==="changes"){ openChanges(); }
+  else if(a==="cal"){ const w=el.closest(".dwrap"), t=w.querySelector("[data-kind=date]"), dp=w.querySelector(".dpick"); const iso=parseDate(t.value); if(iso) dp.value=iso;
+    try{ dp.showPicker(); }catch(_){ dp.style.pointerEvents="auto"; dp.focus(); dp.click(); } }
+  else if(a==="ownComp"){ openOwnComp(); }
   else if(a==="exportTxt"){ openExport(id); }
   else if(a==="copyTxt"){ const t=$("#exportTxt"); try{ await navigator.clipboard.writeText(t.value); toast("Kopioitu leikepöydälle"); }catch(_){ t.select(); document.execCommand("copy"); toast("Kopioitu"); } }
   else if(a==="plClear"){ if(!confirm(el.dataset.k==="groups"?"Tyhjennetäänkö ryhmäjako?":"Tyhjennetäänkö autojako?")) return; PL()[el.dataset.k]=null; S.plTarget=""; rePlan(id); await savePlan(id, el.dataset.k); }
@@ -1455,6 +1476,10 @@ document.addEventListener("submit", async e=>{
         if(!(old&&old.year!==+f.year.value)) await rpc("app_set_req_condition",{p_id:id,p_cond_req:cr,p_cond_not:cn}); }
       toast("Tallennettu"); S.f.ryear=+f.year.value; closeSheet(); await loadAll(); }catch(err){ toast(err.message||"Tallennus epäonnistui"); }
   }
+  else if(f.id==="ownCompForm"){
+    const d=dV(f.date); if(!d){ $("#ownErr").textContent="Anna päivä muodossa pp.kk.vvvv"; return; }
+    try{ await rpc("app_add_own_completion",{p_req:+f.r.value,p_date:d,p_place:f.place.value,p_confirm:f.ok.checked}); toast("Oma suoritus kirjattu"); await loadAll(); closeSheet(); }
+    catch(err){ $("#ownErr").textContent=err.message||"Tallennus epäonnistui"; } }
   else if(f.id==="compForm"){
     try{ await rpc("app_add_completion",{p_req:+f.r.value,p_member:f.m.value,p_date:dV(f.date),p_note:f.note.value}); toast("Suoritus kirjattu"); closeSheet(); await loadAll(); if(f.dataset.back) openPerson(f.dataset.back); }
     catch(err){ $("#compErr").textContent=err.message||"Tallennus epäonnistui"; } }
@@ -1509,6 +1534,7 @@ document.addEventListener("drop", async e=>{ const gd=e.target.closest&&e.target
   if(p.cancelled){ toast("Kerta on peruttu"); return; }
   if(p.card_id && p.card_id!==cid && !confirm(`Kerralla on jo kortti "${C(p.card_id).title}". Korvataanko?`)) return;
   try{ await act("app_attach_card",{p_practice:p.id,p_card:cid},`Liitetty: ${fmtD(p.date)}`); }catch(_){} });
+document.addEventListener("change", e=>{ if(e.target.classList&&e.target.classList.contains("dpick")){ const t=e.target.closest(".dwrap").querySelector("[data-kind=date]"); if(e.target.value){ t.value=fiDate(e.target.value); t.dispatchEvent(new Event("input",{bubbles:true})); } e.target.style.pointerEvents=""; } });
 document.addEventListener("keydown", e=>{ if(e.key==="Escape") closeSheet(); });
 document.addEventListener("visibilitychange", ()=>{ if(!document.hidden && S.token) loadAll(); });
 
