@@ -1,0 +1,51 @@
+# Supabase tauottaa ilmaisen projektin, jos tietokantaa ei käytetä viikkoon.
+# Tämä ajastus tekee HARPAn ja AmkN26:n tietokantoihin pienen haun muutaman kerran päivässä.
+#
+# Haku on kirjautumisyritys tunnuksella, jota ei ole olemassa: app_login etsii tunnusta
+# members-taulusta ja vastaa {"ok": false}. Se ei muuta tietoja eikä lukitse kenenkään tunnusta.
+# Osoitteet ja avaimet ovat samat julkiset tiedot kuin sovellusten config.js-tiedostoissa.
+#
+# GitHub sammuttaa julkisen repon ajastukset, jos repossa ei ole toimintaa 60 päivään.
+# Silloin: Actions → Tietokannat hereillä → Enable workflow.
+name: Tietokannat hereillä
+
+on:
+  schedule:
+    - cron: "17 3,8,13,18 * * *" # UTC
+  workflow_dispatch:
+  push:
+    paths: [".github/workflows/tietokannat-hereilla.yml"]
+
+permissions: {}
+
+jobs:
+  haku:
+    name: ${{ matrix.nimi }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - nimi: HARPA
+            url: https://zkkmuzekddbmmlgrmamk.supabase.co
+            avain: sb_publishable_keoDZm3lvAhBemWXTEZ4Mw_qo2XVdz0
+          - nimi: AmkN26
+            url: https://rjtktblyhdoozlbaliye.supabase.co
+            avain: sb_publishable_u3xl3kEVYPqwPJm2RadxhQ_jD1JsKoF
+    steps:
+      - name: Hae tietokannasta
+        env:
+          URL: ${{ matrix.url }}
+          AVAIN: ${{ matrix.avain }}
+        run: |
+          for i in 1 2 3; do
+            vastaus=$(curl -sS --fail-with-body --max-time 30 --retry 3 --retry-all-errors \
+              -X POST "$URL/rest/v1/rpc/app_login" \
+              -H "apikey: $AVAIN" -H "Content-Type: application/json" \
+              -d '{"p_username":"ajastettu-haku-ei-tunnus","p_password":"-"}')
+            echo "Haku $i: $vastaus"
+            # Vastaus tulee tietokannan funktiolta, joten "ok": false todistaa haun osuneen kantaan.
+            jq -e '.ok == false' <<<"$vastaus" > /dev/null
+            sleep 5
+          done
