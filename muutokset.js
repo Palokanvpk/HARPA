@@ -16,5 +16,6 @@ const MUUTOKSET = [
   { d: "16.12.2026", t: "Oma osoite: HARPA löytyy osoitteesta harpa.palokanvpk.fi." },
   { d: "16.12.2026", t: "Oman, palokunnan ulkopuolisen suorituksen lisääminen omiin suorituksiin sekä kalenterinappi päivämääräkenttiin." },
   { d: "16.12.2026", t: "Ylläpitäjä voi esikatsella sivua ryhmänjohtajan tai käyttäjän roolissa." },
+  { d: "28.12.2026", t: "Ajastettu haku pitää HARPAn ja AmkN26:n tietokannat käynnissä, vaikka käyttöä olisi vähän." },
 ];
 const VERSIO = `0.9.${MUUTOKSET.length - 1}-beta`;
