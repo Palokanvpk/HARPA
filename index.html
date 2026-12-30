@@ -204,6 +204,9 @@ table.mx td.click{cursor:pointer}
 .fchip{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line);background:var(--card);border-radius:8px;padding:3px 8px;margin:2px 4px 2px 0;font:inherit;font-size:13px;color:var(--ink);cursor:pointer;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .fchip:hover{border-color:var(--accent)}
 .frow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:3px 0}
+.guide{display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:4px 10px 4px 4px;margin-bottom:8px}
+.gopen{flex:1;min-width:0;display:flex;align-items:center;gap:10px;background:none;border:0;padding:10px;font:inherit;color:var(--info);text-align:left;cursor:pointer}
+.gopen:hover .gt{text-decoration:underline}.gt{font-weight:600;overflow-wrap:anywhere}.gt small{display:block;font-weight:400;color:var(--muted)}
 .pchip.done{border-color:var(--ok);color:var(--ok);cursor:pointer}
 .pchip.yes{border-color:var(--ok)}
 .viewas{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;margin:18px 0 0;font-size:13.5px;color:var(--muted)}
@@ -373,10 +376,10 @@ async function openFile(id){
 }
 async function uploadFiles(cid, list){
   const files=[...list]; if(!files.length) return;
-  const st=$("#fileStatus"); let ok=0;
+  const st=t=>{ const e=$("#fileStatus"); if(e) e.textContent=t; }; let ok=0;
   for(const [i,f] of files.entries()){
     if(f.size>MAX_FILE){ toast(`${f.name} on liian suuri (enintään 25 Mt)`); continue; }
-    if(st) st.textContent = `Lähetetään ${i+1}/${files.length}: ${f.name}…`;
+    st(`Lähetetään ${i+1}/${files.length}: ${f.name}…`);
     try{
       const r = await fnCall({ action:"upload", card_id:cid, name:f.name, size:f.size, type:f.type||"" });
       const fd = new FormData(); fd.append("cacheControl","3600"); fd.append("", f);
@@ -385,9 +388,9 @@ async function uploadFiles(cid, list){
       await rpc("app_file_done", { p_id:r.id }); ok++;
     }catch(e){ toast(`${f.name}: ${e.message||"lähetys epäonnistui"}`); }
   }
-  if(st) st.textContent = "";
+  st("");
   if(ok) toast(ok===1?"Tiedosto lisätty":`${ok} tiedostoa lisätty`);
-  await loadAll(); openCard(cid);
+  await loadAll(); if(cid!==GUIDE_CARD) openCard(cid);
 }
 function filesBox(c){
   const fs=filesOf(c.id), edit=canEditCard(c);
@@ -397,6 +400,21 @@ function filesBox(c){
       ${edit?`<button type="button" class="btn small ghost" data-act="rmFile" data-id="${f.id}" data-c="${c.id}">Poista</button>`:""}</div>`).join("")||`<div class="muted">Ei tiedostoja.</div>`}
     ${edit?`<div class="frow" style="margin-top:8px"><label class="btn small" style="cursor:pointer">+ Lisää tiedostoja<input type="file" multiple data-upload="${c.id}" style="display:none"></label>
       <span class="muted" id="fileStatus">PDF, kuvat ym., enintään 25 Mt / tiedosto. Tiedostot poistuvat automaattisesti 13 kuukauden kuluttua.</span></div>`:""}</div>`;
+}
+/* ---------- Turvaohjeet (samat liitetiedostot, varattu kortin tunnus; ks. supabase/23_turvaohjeet.sql) ---------- */
+const GUIDE_CARD = "00000000-0000-0000-0000-0000000000a1";
+const guideTitle = f => f.name.replace(/\.pdf$/i,"").replace(/[\s_]+allekirjoitettu$/i,"").replace(/_/g," ");
+const isGeneralGuide = f => /yleinen/i.test(f.name);
+const guides = () => filesOf(GUIDE_CARD).slice().sort((a,b)=> isGeneralGuide(b)-isGeneralGuide(a) || guideTitle(a).localeCompare(guideTitle(b),"fi"));
+function renderTurva(){
+  const gs = guides(), edit = can("paa");
+  return `<div class="narrow"><h2 style="margin:4px 0 6px">Turvaohjeet</h2>
+    <p class="muted" style="margin:0 0 12px">Keski-Suomen pelastuslaitoksen koulutusten turvaohjeet. Yleistä turvaohjetta noudatetaan kaikissa harjoituksissa, ja muut ohjeet täydentävät sitä. Ohje avautuu uuteen välilehteen.</p>
+    ${gs.map(f=>`<div class="guide"><button type="button" class="gopen" data-act="dlFile" data-id="${f.id}"><span aria-hidden="true">📄</span><span class="gt">${esc(guideTitle(f))}<small>PDF · ${fileSize(f.size)}</small></span></button>
+      ${edit?`<button type="button" class="btn small ghost" data-act="rmFile" data-id="${f.id}" data-c="${GUIDE_CARD}" aria-label="Poista ${esc(guideTitle(f))}">Poista</button>`:""}</div>`).join("") || `<div class="empty">${S.files?"Turvaohjeita ei ole vielä lisätty.":"Turvaohjeita ei saatu ladattua. Päivitä sivu."}</div>`}
+    ${edit?`<div class="frow" style="margin-top:12px"><label class="btn" style="cursor:pointer">+ Lisää turvaohjeita<input type="file" multiple accept="application/pdf,.pdf" data-upload="${GUIDE_CARD}" style="display:none"></label>
+      <span class="muted" id="fileStatus">Voit valita monta PDF-tiedostoa kerralla. Ohjeet säilyvät, kunnes poistat ne.</span></div>`:""}
+    <div class="links" style="margin-top:16px"><button class="btn" data-act="goView" data-v="etusivu">← Etusivulle</button></div></div>`;
 }
 async function loadAll(){
   if(!S.token){ render(); return; }
@@ -445,12 +463,12 @@ function render(){
     <button class="btn primary" type="submit">Kirjaudu</button></form><p id="loginMsg" class="err" style="margin:10px 0 0"></p></div>
     <div class="foot"><button data-act="privacy">Mitä tietoja tallennetaan</button>·<button data-act="changes">Versio ${esc(verTxt())}</button></div>`; return; }
   if(!S.loaded){ $("#main").innerHTML = `<div class="empty">Ladataan…</div>`; return; }
-  const v = S.view==="korit" && can("ryhma") ? renderKorit() : S.view==="historia" && can("paa") ? renderHistoria() : S.view==="suoritteet" ? renderSuoritteet() : S.view==="kryhmat" ? renderKRyhmat() : S.view==="admin" && can("paa") ? renderAdmin() : renderHome();
+  const v = S.view==="korit" && can("ryhma") ? renderKorit() : S.view==="historia" && can("paa") ? renderHistoria() : S.view==="suoritteet" ? renderSuoritteet() : S.view==="kryhmat" ? renderKRyhmat() : S.view==="turva" ? renderTurva() : S.view==="admin" && can("paa") ? renderAdmin() : renderHome();
   const roleTxt = ((ROLES.find(r=>r[0]===S.me.role)||[])[1]||"Käyttäjä") + (S.me.role!=="paa"&&isRJ(S.me.id)?" · Ryhmänjohtaja":"");
   const viewBar = realAdmin() ? `<div class="viewas ${S.viewAs?"on":""}"><span>${S.viewAs?`<b>Esikatselu: ${S.viewAs==="rj"?"ryhmänjohtaja":"käyttäjä"}</b> – näet sivun tämän roolin silmin. Tallennukset tehdään silti ylläpitäjän oikeuksin.`:"Näytä sivu roolissa:"}</span>
     <span class="seg">${[["","Ylläpitäjä"],["rj","Ryhmänjohtaja"],["kayttaja","Käyttäjä"]].map(([k,l])=>`<button class="${(S.viewAs||"")===k?"on":""}" data-act="viewAs" data-v="${k}">${l}</button>`).join("")}</span></div>` : "";
   $("#main").innerHTML = (S.viewAs&&realAdmin()?viewBar:"") + v + (S.viewAs?"":viewBar) + `<div class="foot">Kirjautuneena: ${esc(S.me.name)} · ${esc(roleTxt)}${S.me.group_id?` · ${esc(gName(S.me.group_id))}`:""}<br>
-    ${S.R?`<button data-act="person" data-id="${S.me.id}">Oma henkilökortti</button>·`:""}<button data-act="password">Vaihda salasana</button>·<button data-act="privacy">Mitä tietoja tallennetaan</button>·<button data-act="logout">Kirjaudu ulos</button><br><button data-act="changes">Versio ${esc(verTxt())} · Muutoshistoria</button></div>`;
+    ${S.R?`<button data-act="person" data-id="${S.me.id}">Oma henkilökortti</button>·`:""}<button data-act="password">Vaihda salasana</button>·<button data-act="privacy">Mitä tietoja tallennetaan</button>·<button data-act="logout">Kirjaudu ulos</button><br><button data-act="goView" data-v="turva">Turvaohjeet</button>·<button data-act="changes">Versio ${esc(verTxt())} · Muutoshistoria</button></div>`;
 }
 const verTxt = () => typeof VERSIO==="string" ? VERSIO : "–";
 function openChanges(){ const L=typeof MUUTOKSET!=="undefined"?MUUTOKSET:[];
@@ -1289,7 +1307,7 @@ function openPrivacy(){
     <li>Käyttäjästä: nimimerkki (ei oikeaa nimeä), käyttäjätunnus, salasanan tiiviste (bcrypt), koulutusryhmä, oikeustaso, kyvyt (esim. Ryhmänjohtaja, C-kortti) ja viimeisin käyttöpäivä. Sähköposteja ei tallenneta.</li>
     <li>Harjoitusohjelma: kerrat, vastuutahot, harjoituskortit liitteineen, ilmoittautumiset, ryhmä- ja autojaot sekä muutosloki (kuka muutti mitä ja milloin).</li>
     <li>Pakolliset suoritteet: kirjatut suoritukset ja henkilökohtaiset vapautukset. Muiden suoritukset näkevät vain ryhmänjohtajat ja ylläpitäjä.</li>
-    <li>Liitetiedostot poistuvat automaattisesti 13 kuukauden kuluttua.</li>
+    <li>Harjoituskorttien liitetiedostot poistuvat automaattisesti 13 kuukauden kuluttua. Turvaohjeet säilyvät, kunnes ylläpitäjä poistaa ne.</li>
     <li>Tiedot ovat Supabase-tietokannassa EU-alueella. Kaikki lukeminen ja muokkaus kulkee kirjautumisen ja oikeustason tarkistavien funktioiden kautta.</li>
     <li>Kirjautuminen säilyy tällä laitteella, kunnes kirjaudut ulos, kuitenkin enintään vuoden.</li></ul></div><div class="actions"><button class="btn" data-act="close">Sulje</button></div>`);
 }
@@ -1335,6 +1353,7 @@ document.addEventListener("click", async e=>{
   else if(a==="tgDrop"){ if(!S.tgSel) return; await tgMove(S.tgSel, el.dataset.g); }
   else if(a==="tgEdit"){ e.stopPropagation(); openTgEdit(+id); }
   else if(a==="changes"){ openChanges(); }
+  else if(a==="goView"){ S.view=el.dataset.v; render(); scrollTo(0,0); }
   else if(a==="viewAs"){ S.viewAs = el.dataset.v || null; if(S.viewAs && (S.view==="admin"||S.view==="historia"||(S.view==="korit"&&S.viewAs!=="rj"))) S.view="etusivu"; window.scrollTo(0,0); render(); }
   else if(a==="cal"){ const w=el.closest(".dwrap"), t=w.querySelector("[data-kind=date]"), dp=w.querySelector(".dpick"); const iso=parseDate(t.value); if(iso) dp.value=iso;
     try{ dp.showPicker(); }catch(_){ dp.style.pointerEvents="auto"; dp.focus(); dp.click(); } }
@@ -1356,7 +1375,7 @@ document.addEventListener("click", async e=>{
   else if(a==="openC"){ openCard(id); }
   else if(a==="dlFile"){ openFile(id); }
   else if(a==="rmFile"){ const f=(S.files||[]).find(x=>x.id===id); if(!confirm(`Poistetaanko tiedosto ${f?f.name:""}?`)) return;
-    try{ await fnCall({ action:"remove", id }); toast("Tiedosto poistettu"); await loadAll(); openCard(el.dataset.c); }catch(e){ toast(e.message||"Poisto epäonnistui"); } }
+    try{ await fnCall({ action:"remove", id }); toast("Tiedosto poistettu"); await loadAll(); if(el.dataset.c!==GUIDE_CARD) openCard(el.dataset.c); }catch(e){ toast(e.message||"Poisto epäonnistui"); } }
   else if(a==="pickCard"){ openPickCard(id); }
   else if(a==="attachPick"){ openAttachPick(id); }
   else if(a==="attach"){ const pid=el.dataset.p; try{ await act("app_attach_card",{p_practice:pid,p_card:el.dataset.c},"Harjoituskortti liitetty"); openPractice(pid); }catch(_){} }
