@@ -18,5 +18,6 @@ const MUUTOKSET = [
   { d: "16.12.2026", t: "Ylläpitäjä voi esikatsella sivua ryhmänjohtajan tai käyttäjän roolissa." },
   { d: "28.12.2026", t: "Ajastettu haku pitää HARPAn ja AmkN26:n tietokannat käynnissä, vaikka käyttöä olisi vähän." },
   { d: "30.12.2026", t: "Turvaohjeet omalla sivullaan, linkki alaosan valikossa. Ylläpitäjä lisää ja poistaa ohjeet." },
+  { d: "30.12.2026", t: "Viikoittainen varmuuskopio tietokannasta ja liitteistä." },
 ];
 const VERSIO = `0.9.${MUUTOKSET.length - 1}-beta`;
